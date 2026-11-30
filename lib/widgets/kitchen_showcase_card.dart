@@ -237,15 +237,19 @@ class _KitchenShowcaseCardState extends State<KitchenShowcaseCard> {
                 ),
               ),
             ),
-            if (shelf.dishes.length > 1)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: CarouselPageDots(
-                  activePage: _page,
-                  pageCount: shelf.dishes.length,
-                  onePerPage: true,
-                ),
-              ),
+            SizedBox(
+              height: 14,
+              child: shelf.dishes.length > 1
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: CarouselPageDots(
+                        activePage: _page,
+                        pageCount: shelf.dishes.length,
+                        onePerPage: true,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
               child: Column(

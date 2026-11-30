@@ -438,12 +438,13 @@ class _HeaderSection extends StatelessWidget {
         ),
         SizedBox(height: isIos ? 10 : 14),
         Text(
-          'HomeChefs • Homemade • Neighbourhood',
+          'Society & Neighbourhood',
           textAlign: TextAlign.center,
+          softWrap: true,
           style: theme.textTheme.titleMedium?.copyWith(
-            fontSize: isIos ? 15 : null,
+            fontSize: 15,
             color: const Color(0xFF4A5A57),
-            height: isIos ? 1.35 : 1.45,
+            height: 1.35,
           ),
         ),
         SizedBox(height: isIos ? 8 : 10),
@@ -630,7 +631,10 @@ class _TrustIndicatorsRow extends StatelessWidget {
         ),
         SizedBox(width: 12),
         Expanded(
-          child: _TrustItem(icon: Icons.groups_rounded, label: 'SOCIETY\nONLY'),
+          child: _TrustItem(
+            icon: Icons.groups_rounded,
+            label: 'SOCIETY &\nNEIGHBOURHOOD',
+          ),
         ),
         SizedBox(width: 12),
         Expanded(
@@ -666,16 +670,19 @@ class _TrustItem extends StatelessWidget {
         children: [
           _IconBadge(icon: icon),
           SizedBox(height: isIos ? 6 : 9),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            softWrap: true,
-            style: const TextStyle(
-              fontSize: 11.5,
-              height: 1.2,
-              letterSpacing: 1.1,
-              color: Color(0xFF243532),
-              fontWeight: FontWeight.w800,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              softWrap: true,
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1.2,
+                letterSpacing: 0.4,
+                color: Color(0xFF243532),
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],
