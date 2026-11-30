@@ -5,6 +5,7 @@ import '../web/web_page_frame.dart';
 
 import '../models/data.dart';
 import '../models/listing_availability.dart';
+import '../models/meal_plan.dart';
 import '../services/api_service.dart';
 import '../services/deep_link_navigation.dart';
 import '../services/deep_link_service.dart';
@@ -22,6 +23,7 @@ import '../widgets/status_banner.dart';
 import 'add_listing_screen.dart';
 import 'add_listing_type_screen.dart';
 import 'catalog_reorder_screen.dart';
+import 'create_meal_plan_screen.dart';
 import '../utils/listing_catalog_order.dart';
 
 class MyListingsScreen extends StatefulWidget {
@@ -70,6 +72,7 @@ class MyListingsScreen extends StatefulWidget {
 class MyListingsScreenState extends State<MyListingsScreen>
     with SingleTickerProviderStateMixin {
   List<FoodItem> _listings = [];
+  List<MealPlan> _mealPlans = [];
   bool _isLoading = true;
   bool _hasSuccessfullyLoaded = false;
   bool _bulkBusy = false;
@@ -79,7 +82,7 @@ class MyListingsScreenState extends State<MyListingsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
     if (MyListingsCache.hasSnapshot) {
       _listings = MyListingsCache.listings;
       _isLoading = false;
@@ -154,9 +157,21 @@ class MyListingsScreenState extends State<MyListingsScreen>
     try {
       await MyListingsPrefetch.warm(fetchListings: widget.fetchListings);
       final listings = MyListingsCache.listings;
+      var mealPlans = <MealPlan>[];
+      if (widget.fetchListings == null) {
+        try {
+          final home = SellerMealPlansHome.fromJson(
+            await ApiService.getMyMealPlans(),
+          );
+          mealPlans = home.plans;
+        } catch (_) {
+          mealPlans = const [];
+        }
+      }
       if (!mounted) return;
       setState(() {
         _listings = listings;
+        _mealPlans = mealPlans;
         _isLoading = false;
         _hasSuccessfullyLoaded = true;
         _error = null;
@@ -776,6 +791,7 @@ class MyListingsScreenState extends State<MyListingsScreen>
                                     controller: _tabController,
                                     child: _buildCatalogPane(
                                       listings: _listings,
+                                      mealPlans: _mealPlans,
                                       emptyTitle: 'No listings yet',
                                       emptyBody:
                                           'Add food items for regular orders, made to order, or pre-orders.',
@@ -818,6 +834,19 @@ class MyListingsScreenState extends State<MyListingsScreen>
                                       showAddCatalog: true,
                                     ),
                                   ),
+                                  _LazyCatalogTab(
+                                    tabIndex: 4,
+                                    controller: _tabController,
+                                    child: _buildCatalogPane(
+                                      listings: const [],
+                                      mealPlans: _mealPlans,
+                                      emptyTitle: 'No meal plans yet',
+                                      emptyBody:
+                                          'Publish a plan buyers in your society can subscribe to.',
+                                      addLabel: 'Add meal plan',
+                                      onAdd: _openMealPlan,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -858,10 +887,11 @@ class MyListingsScreenState extends State<MyListingsScreen>
             fontSize: 13,
           ),
           tabs: [
-            Tab(text: 'All (${_listings.length})'),
+            Tab(text: 'All (${_listings.length + _mealPlans.length})'),
             Tab(text: 'Regular (${_regularReadyNowListings.length})'),
             Tab(text: 'Made to Order (${_madeToOrderListings.length})'),
             Tab(text: 'Pre-orders (${_preorderListings.length})'),
+            Tab(text: 'Meal plans (${_mealPlans.length})'),
           ],
         ),
       ),
@@ -875,6 +905,8 @@ class MyListingsScreenState extends State<MyListingsScreen>
     required String addLabel,
     bool createPreorderItem = false,
     bool showAddCatalog = false,
+    List<MealPlan> mealPlans = const [],
+    VoidCallback? onAdd,
   }) {
     final addCatalogButton = showAddCatalog
         ? Padding(
@@ -902,7 +934,7 @@ class MyListingsScreenState extends State<MyListingsScreen>
           )
         : const SizedBox.shrink();
 
-    if (listings.isEmpty) {
+    if (listings.isEmpty && mealPlans.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -919,9 +951,11 @@ class MyListingsScreenState extends State<MyListingsScreen>
                   title: emptyTitle,
                   message: emptyBody,
                   action: ElevatedButton(
-                    onPressed: () => _openCreateListing(
-                      preorderItem: createPreorderItem,
-                    ),
+                    onPressed: () => onAdd != null
+                        ? onAdd()
+                        : _openCreateListing(
+                            preorderItem: createPreorderItem,
+                          ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF0E5A47),
                       foregroundColor: Colors.white,
@@ -951,9 +985,12 @@ class MyListingsScreenState extends State<MyListingsScreen>
                 parent: BouncingScrollPhysics(),
               ),
               padding: const EdgeInsets.all(20),
-              itemCount: listings.length,
+              itemCount: mealPlans.length + listings.length,
               itemBuilder: (_, index) {
-                final listing = listings[index];
+                if (index < mealPlans.length) {
+                  return _mealPlanCard(mealPlans[index]);
+                }
+                final listing = listings[index - mealPlans.length];
                 return _SellerListingCard(
                   listing: listing,
                   onEdit: () => _openEditor(listing),
@@ -977,6 +1014,95 @@ class MyListingsScreenState extends State<MyListingsScreen>
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _openMealPlan([MealPlan? plan]) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CreateMealPlanScreen(existing: plan),
+      ),
+    );
+    if (saved == true) await _loadListings();
+  }
+
+  Widget _mealPlanCard(MealPlan plan) {
+    final status = switch (plan.status) {
+      'open' => 'OPEN',
+      'paused' => 'PAUSED',
+      'closed' => 'CLOSED',
+      _ => 'DRAFT',
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE3E8E4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PreOrderCoverImage(
+            imageUrl: plan.imageUrl,
+            width: 56,
+            height: 56,
+            borderRadius: 12,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  plan.name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF101617),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'MEAL PLAN',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0E5A47),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${formatMoney(plan.pricePerMeal)} per meal',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF3A4644),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                status,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF6A7774),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _openMealPlan(plan),
+                child: const Text('Edit'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

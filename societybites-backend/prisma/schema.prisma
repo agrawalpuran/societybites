@@ -34,6 +34,8 @@ model User {
   deliveryChargeExtended  Float                   @default(0)
   /// UPI_ONLY | UPI_AND_COD | COD_IN_SOCIETY_UPI_OUTSIDE. Controls NEW checkout options only; orders snapshot paymentMethod.
   paymentPreference       String                  @default("COD_IN_SOCIETY_UPI_OUTSIDE")
+  /// ADVANCE_ONLY | ALLOW_PAY_AFTER. Seller-wide. Applies to meal plan packs only.
+  planPayTiming           String                  @default("ADVANCE_ONLY")
   /// Default for outside-society delivery fee on UPI orders: seller | delivery_person (cash at handover).
   outsideDeliveryCollectBy String                 @default("seller")
   /// Daily kitchen window in IST, "HH:mm". Both null means always open.
@@ -92,6 +94,8 @@ model User {
   payoutProfile           SellerPayoutProfile?
   buyerAddresses          BuyerAddress[]
   kitchenMoves            KitchenMove[]
+  mealPlans               MealPlan[]              @relation("SellerMealPlans")
+  subscriptions           Subscription[]          @relation("BuyerSubscriptions")
 }
 
 /// Links a staff user to a seller kitchen. MVP: role=owner is view-only oversight.
@@ -322,7 +326,7 @@ model Listing {
   featured               Boolean           @default(false)
   /// Seller storefront sort position for REGULAR catalog listings. Null = legacy fallback sort.
   displayOrder           Int?
-  /// REGULAR | PREORDER. Marketplace vs seller pre-order catalog. Independent of campaignId.
+  /// REGULAR | PREORDER | PLAN. Marketplace vs seller pre-order catalog vs meal-plan carrier. Independent of campaignId.
   catalogType            String            @default("REGULAR")
   /// READY_NOW | MADE_TO_ORDER. Only meaningful for REGULAR catalog listings.
   availabilityMode       String            @default("READY_NOW")
@@ -360,6 +364,7 @@ model Listing {
   campaignCopies         Listing[]         @relation("ListingCampaignSource")
   orderItems             OrderItem[]
   reviews                Review[]
+  mealPlan               MealPlan?
 
   @@index([societyId, status])
   @@index([sellerId])
@@ -418,7 +423,7 @@ model Order {
   orderNumber           String             @unique
   buyerId               String
   societyId             String
-  /// regular | pre_order
+  /// regular | pre_order | subscription_pack
   type                  String             @default("regular")
   campaignId            String?
   /// pickup | seller_delivery — buyer choice; null for regular orders.
@@ -484,6 +489,7 @@ model Order {
   messages              Message[]
   couponRedemptions     CouponRedemption[]
   idempotencyRecord     OrderIdempotency?
+  subscription          Subscription?
 
   @@index([buyerId, createdAt])
   @@index([societyId, status])
@@ -835,4 +841,109 @@ model FestivalBanner {
   updatedAt DateTime  @updatedAt
 
   @@index([status, startsAt, endsAt])
+}
+
+/// Terms of a meal plan. One row per plan. The plan's name, description, image, foodType
+/// and pickup text live on the carrier Listing (catalogType PLAN, status inactive).
+model MealPlan {
+  id               String         @id @default(uuid())
+  listingId        String         @unique
+  sellerId         String
+  societyId        String
+  /// draft | open | paused | closed. Only `open` accepts new subscribers.
+  status           String         @default("draft")
+  pricePerMeal     Float
+  /// ISO weekdays 1..7 the seller cooks this plan.
+  cookDays         Int[]
+  /// Minutes from IST midnight when the meal is delivered or ready for pickup.
+  deliveryMinute   Int
+  /// 6 | 12 | 24 | 48. Skip cutoff = deliveryMinute minus this many hours.
+  noticeHours      Int
+  /// Subset of 3, 7, 10.
+  durationsDays    Int[]
+  /// Subset of EVERY_DAY, EVERY_2ND_DAY, EVERY_3RD_DAY.
+  cadences         String[]
+  /// pickup | seller_delivery
+  fulfilmentMethod String
+  /// Null = no cap. Counts subscriptions in pending_payment or active.
+  maxSubscribers   Int?
+  /// Dish name per ISO weekday "1".."7". Only keys for cookDays are stored.
+  dayMenu          Json           @default("{}")
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  listing          Listing        @relation(fields: [listingId], references: [id])
+  seller           User           @relation("SellerMealPlans", fields: [sellerId], references: [id])
+  subscriptions    Subscription[]
+
+  @@index([sellerId, status])
+  @@index([societyId, status])
+}
+
+/// One buyer's pack. Terms are snapshotted so later plan edits never change a running pack.
+model Subscription {
+  id               String             @id @default(uuid())
+  planId           String
+  buyerId          String
+  sellerId         String
+  societyId        String
+  /// pending_payment | active | ended | cancelled
+  status           String
+  cadence          String
+  durationDays     Int
+  /// IST date of the first meal as scheduled at creation (may shift once on activation).
+  startDate        String             @db.VarChar(10)
+  mealsTotal       Int
+  pricePerMeal     Float
+  totalAmount      Float
+  /// ADVANCE | PAY_AFTER
+  payTiming        String
+  /// Snapshots of the plan terms at subscribe time.
+  cookDays         Int[]
+  deliveryMinute   Int
+  noticeHours      Int
+  fulfilmentMethod String
+  /// Bill order. Always set. Created in the same transaction as the subscription.
+  billOrderId      String             @unique
+  /// Who cancelled: buyer | seller. Null unless cancelled.
+  cancelledBy      String?
+  cancelledAt      DateTime?
+  endedAt          DateTime?
+  /// Last time the reconcile job (or a route) finished reconcileSubscription on this row.
+  /// Used to rotate the cron batch; null means never reconciled by the job.
+  reconciledAt     DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  plan             MealPlan           @relation(fields: [planId], references: [id])
+  buyer            User               @relation("BuyerSubscriptions", fields: [buyerId], references: [id])
+  billOrder        Order              @relation(fields: [billOrderId], references: [id])
+  drops            SubscriptionDrop[]
+
+  @@index([buyerId, status])
+  @@index([sellerId, status])
+  @@index([planId, status])
+  @@index([status, reconciledAt])
+}
+
+/// One meal on one IST date.
+model SubscriptionDrop {
+  id                   String       @id @default(uuid())
+  subscriptionId       String
+  /// IST calendar date, YYYY-MM-DD.
+  dropDate             String       @db.VarChar(10)
+  /// scheduled | delivered | skipped | skipped_late | missed | cancelled
+  status               String       @default("scheduled")
+  /// buyer | seller | seller_holiday | system. Who caused the last status change.
+  changedBy            String?
+  /// Dish name copied from the plan menu for this date's weekday when the row was created.
+  menuLabel            String?
+  /// Set on a replacement drop: the drop whose skip or miss created it.
+  replacementForDropId String?
+  skippedAt            DateTime?
+  deliveredAt          DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  subscription         Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, dropDate])
+  @@index([dropDate, status])
 }

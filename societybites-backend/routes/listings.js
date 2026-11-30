@@ -132,6 +132,34 @@ async function rejectCommittedCampaignProductMutation(listing, res) {
 
 const router = express.Router();
 
+const PLAN_CARRIER_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+router.use((req, res, next) => {
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) return next();
+  const segment = String(req.path || "").split("/").filter(Boolean)[0] || "";
+  if (!PLAN_CARRIER_ID.test(segment)) return next();
+  return requireUser(req, res, () => {
+    prisma.listing
+      .findUnique({
+        where: { id: segment },
+        select: { catalogType: true },
+      })
+      .then((listing) => {
+        if (res.headersSent) return;
+        if (listing && listing.catalogType === "PLAN") {
+          res.status(400).json({
+            error: "Edit meal plans from Meal plans.",
+            code: "PLAN_CARRIER",
+          });
+          return;
+        }
+        next();
+      })
+      .catch(next);
+  });
+});
+
 router.get(
   "/guest-kitchens",
   asyncHandler(async (req, res) => {
@@ -877,6 +905,7 @@ router.patch(
       where: {
         sellerId,
         campaignId: null,
+        catalogType: { not: "PLAN" },
         status: "draft",
       },
       select: { id: true },
@@ -917,6 +946,7 @@ router.patch(
       where: {
         sellerId,
         campaignId: null,
+        catalogType: { not: "PLAN" },
         status: { in: ["active", "sold_out"] },
       },
       select: { id: true },
@@ -963,6 +993,7 @@ router.patch(
       where: {
         sellerId,
         campaignId: null,
+        catalogType: { not: "PLAN" },
         status: "paused",
       },
       select: {

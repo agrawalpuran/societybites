@@ -7,7 +7,9 @@ import '../screens/buyer_preorder_detail_screen.dart';
 import '../screens/food_detail_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/payment_screen.dart';
+import '../screens/seller_plan_board_screen.dart';
 import '../screens/seller_storefront_screen.dart';
+import '../screens/subscription_detail_screen.dart';
 import 'api_service.dart';
 import 'deep_link_service.dart';
 import 'session_service.dart';
@@ -78,6 +80,27 @@ class DeepLinkNavigation {
     } finally {
       _opening = false;
     }
+  }
+
+  static Future<void> openSubscriptionUpdate(
+    NavigatorState nav,
+    Map<String, dynamic> data,
+  ) async {
+    final role = data['recipientRole']?.toString() ?? '';
+    final subscriptionId = data['subscriptionId']?.toString() ?? '';
+    if (role == 'seller') {
+      await nav.push(
+        MaterialPageRoute(builder: (_) => const SellerPlanBoardScreen()),
+      );
+      return;
+    }
+    if (subscriptionId.isEmpty) return;
+    await nav.push(
+      MaterialPageRoute(
+        builder: (_) =>
+            SubscriptionDetailScreen(subscriptionId: subscriptionId),
+      ),
+    );
   }
 
   static Future<void> _openTarget(

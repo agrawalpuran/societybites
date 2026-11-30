@@ -1,4 +1,9 @@
 const prisma = require("./prisma");
+const {
+  assertNoOpenAsBuyer,
+  assertNoOpenAsSeller,
+  assertNoUnpaidPackBillsAsBuyer,
+} = require("./subscriptions/subscriptionGuards");
 
 const ANONYMIZED_PHONE_PREFIX = "deleted_";
 
@@ -38,6 +43,14 @@ async function deleteAuthenticatedAccount(userId) {
     if (user.suspended && String(user.phone || "").startsWith("deleted_")) {
       return { alreadyDeleted: true, userId };
     }
+
+    await assertNoOpenAsBuyer(tx, userId, "delete");
+    await assertNoOpenAsSeller(tx, userId, "delete");
+    await assertNoUnpaidPackBillsAsBuyer(tx, userId);
+    await tx.mealPlan.updateMany({
+      where: { sellerId: userId, status: { in: ["draft", "open", "paused"] } },
+      data: { status: "closed" },
+    });
 
     await tx.refreshToken.deleteMany({ where: { userId } });
     await tx.deviceToken.deleteMany({ where: { userId } });
@@ -99,7 +112,7 @@ async function deleteAuthenticatedAccount(userId) {
     });
 
     return { alreadyDeleted: false, userId };
-  });
+  }, { maxWait: 10000, timeout: 20000 });
 }
 
 module.exports = {

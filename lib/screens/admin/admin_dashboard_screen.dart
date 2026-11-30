@@ -64,6 +64,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   String _paymentProvider = 'direct_upi';
   String _deliveryProvider = 'seller';
   List<String> _deliveryAllowlist = const [];
+  String _subscriptionsMode = 'off';
+  List<String> _subscriptionsAllowlist = const [];
   int _minIosBuild = 0;
   int _minAndroidBuild = 0;
   String _iosUpdateUrl = '';
@@ -403,6 +405,57 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           .map((item) => item.toString().trim())
           .where((item) => item.isNotEmpty)
           .toList();
+    }
+    final mode = settings['subscriptionsMode']?.toString() ?? 'off';
+    _subscriptionsMode =
+        mode == 'allowlist' || mode == 'on' ? mode : 'off';
+    final phones = settings['subscriptionsAllowlist'];
+    if (phones is List) {
+      _subscriptionsAllowlist = phones
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+    }
+  }
+
+  Future<void> _setSubscriptionsMode(String mode) async {
+    final previous = _subscriptionsMode;
+    setState(() => _subscriptionsMode = mode);
+    try {
+      final saved = await ApiService.updateAdminMealPlanSettings(
+        subscriptionsMode: mode,
+      );
+      if (!mounted) return;
+      setState(() => _applyDeliverySettings(saved));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _subscriptionsMode = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update meal plans: $e')),
+      );
+    }
+  }
+
+  Future<void> _editSubscriptionsAllowlist() async {
+    final confirmed = await showDialog<List<String>>(
+      context: context,
+      builder: (ctx) => _DeliveryAllowlistDialog(
+        initialPhones: _subscriptionsAllowlist,
+        title: 'Allowed sellers (phones)',
+      ),
+    );
+    if (confirmed == null || !mounted) return;
+    try {
+      final saved = await ApiService.updateAdminMealPlanSettings(
+        subscriptionsAllowlist: confirmed,
+      );
+      if (!mounted) return;
+      setState(() => _applyDeliverySettings(saved));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save allowed sellers: $e')),
+      );
     }
   }
 
@@ -750,6 +803,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     : '${_deliveryAllowlist.length} phone${_deliveryAllowlist.length == 1 ? '' : 's'}',
                 onTap: _editDeliveryAllowlist,
               ),
+            ),
+            const SizedBox(height: 8),
+            _MealPlansAdminCard(
+              mode: _subscriptionsMode,
+              allowlistCount: _subscriptionsAllowlist.length,
+              onMode: _setSubscriptionsMode,
+              onAllowlist: _editSubscriptionsAllowlist,
             ),
             const SizedBox(height: 8),
             _SettingsPair(
@@ -1186,10 +1246,74 @@ class _StatCard extends StatelessWidget {
   }
 }
 
+class _MealPlansAdminCard extends StatelessWidget {
+  const _MealPlansAdminCard({
+    required this.mode,
+    required this.allowlistCount,
+    required this.onMode,
+    required this.onAllowlist,
+  });
+
+  final String mode;
+  final int allowlistCount;
+  final ValueChanged<String> onMode;
+  final VoidCallback onAllowlist;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Meal plans',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+            const SizedBox(height: 8),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'off', label: Text('Off')),
+                ButtonSegment(value: 'allowlist', label: Text('Allowlist')),
+                ButtonSegment(value: 'on', label: Text('On')),
+              ],
+              selected: {mode},
+              onSelectionChanged: (value) => onMode(value.first),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Off stops new plans and new packs. Packs already running continue.',
+              style: TextStyle(color: Color(0xFF6A7774), fontSize: 13),
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Allowed sellers (phones)'),
+              subtitle: Text(
+                allowlistCount == 0
+                    ? 'None listed'
+                    : '$allowlistCount phone${allowlistCount == 1 ? '' : 's'}',
+              ),
+              onTap: onAllowlist,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _DeliveryAllowlistDialog extends StatefulWidget {
-  const _DeliveryAllowlistDialog({required this.initialPhones});
+  const _DeliveryAllowlistDialog({
+    required this.initialPhones,
+    this.title = 'Partner delivery allowlist',
+  });
 
   final List<String> initialPhones;
+  final String title;
 
   @override
   State<_DeliveryAllowlistDialog> createState() =>
@@ -1239,7 +1363,7 @@ class _DeliveryAllowlistDialogState extends State<_DeliveryAllowlistDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Partner delivery allowlist'),
+      title: Text(widget.title),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(

@@ -6,6 +6,7 @@ import '../web/web_page_frame.dart';
 
 import '../models/data.dart';
 import '../models/kitchen_hours.dart';
+import '../models/meal_plan.dart';
 import '../models/nearby_seller.dart';
 import '../models/seller_fulfilment.dart';
 import '../services/api_service.dart';
@@ -26,6 +27,7 @@ import 'add_listing_screen.dart';
 import 'checkout_screen.dart';
 import 'food_detail_screen.dart';
 import 'home_listing_filter.dart';
+import 'meal_plan_detail_screen.dart';
 import '../utils/listing_catalog_order.dart';
 import 'login_screen.dart';
 
@@ -116,6 +118,7 @@ class SellerStorefrontScreenState extends State<SellerStorefrontScreen> {
   final List<CartItem> _localCart = [];
   List<FoodItem> _products = [];
   List<PreOrderCampaign> _campaigns = [];
+  List<MealPlan> _mealPlans = [];
   bool _loading = true;
   bool _hasSuccessfullyLoaded = false;
   String? _error;
@@ -305,10 +308,23 @@ class SellerStorefrontScreenState extends State<SellerStorefrontScreen> {
         products: products,
         campaigns: campaigns,
       );
+      var mealPlans = <MealPlan>[];
+      if (fetchListings == null && !widget.guestBrowse) {
+        try {
+          final raw = await ApiService.getMealPlans(sellerId: widget.seller.id);
+          mealPlans = raw
+              .map(MealPlan.fromJson)
+              .where((plan) => plan.id.isNotEmpty)
+              .toList();
+        } catch (_) {
+          mealPlans = const [];
+        }
+      }
       if (!mounted) return;
       setState(() {
         _products = products;
         _campaigns = campaigns;
+        _mealPlans = mealPlans;
         _loading = false;
         _hasSuccessfullyLoaded = true;
         _error = null;
@@ -538,7 +554,9 @@ class SellerStorefrontScreenState extends State<SellerStorefrontScreen> {
                   _sectionTitle('PRODUCTS'),
                   const SizedBox(height: 12),
                   _productSkeletonGrid(),
-                ] else if (_visibleProducts.isEmpty && _campaigns.isEmpty) ...[
+                ] else if (_visibleProducts.isEmpty &&
+                    _campaigns.isEmpty &&
+                    _visibleMealPlans.isEmpty) ...[
                   const SizedBox(height: 24),
                   PreOrderEmptyState(
                     title: _storefrontBlockedByFssai
@@ -573,6 +591,12 @@ class SellerStorefrontScreenState extends State<SellerStorefrontScreen> {
                     _sectionTitle('PRE-ORDERS'),
                     const SizedBox(height: 12),
                     ..._campaigns.map(_campaignCard),
+                  ],
+                  if (_visibleMealPlans.isNotEmpty && !widget.guestBrowse) ...[
+                    const SizedBox(height: 30),
+                    _sectionTitle('MEAL PLANS'),
+                    const SizedBox(height: 12),
+                    ..._visibleMealPlans.map(_mealPlanCard),
                   ],
                 ],
               ],
@@ -929,6 +953,75 @@ class SellerStorefrontScreenState extends State<SellerStorefrontScreen> {
                   style: const TextStyle(color: preorderMuted, fontSize: 11),
                 ),
               ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<MealPlan> get _visibleMealPlans {
+    final filter = widget.foodTypeFilter;
+    if (filter == null || filter.isEmpty) return _mealPlans;
+    return _mealPlans.where((plan) => plan.foodType == filter).toList();
+  }
+
+  Widget _mealPlanCard(MealPlan plan) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: preorderBorder),
+      ),
+      child: InkWell(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => MealPlanDetailScreen(
+                planId: plan.id,
+                initialPlan: plan,
+              ),
+            ),
+          );
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(15),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PreOrderCoverImage(
+                imageUrl: plan.imageUrl,
+                width: 128,
+                height: 112,
+                borderRadius: 15,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      plan.name,
+                      style: const TextStyle(
+                        color: preorderText,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${formatMoney(plan.pricePerMeal)} per meal',
+                      style: const TextStyle(
+                        color: preorderGreen,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

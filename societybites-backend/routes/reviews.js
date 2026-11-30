@@ -97,6 +97,12 @@ router.post(
       return res.status(403).json({ error: "Only the buyer can leave a review" });
     }
 
+    if (order.type === "subscription_pack") {
+      return res.status(400).json({
+        error: "Meal plan packs cannot be reviewed yet.",
+      });
+    }
+
     if (order.status !== "completed") {
       return res.status(400).json({
         error: "Reviews are allowed only after the order is completed",

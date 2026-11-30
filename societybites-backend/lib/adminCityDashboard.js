@@ -221,10 +221,10 @@ async function getAdminDashboardStats(prisma, { cityKey = null } = {}) {
       ? prisma.society.count()
       : prisma.society.count({ where: societyWhere }),
     prisma.listing.count({
-      where: { status: "active", ...scopedWhere },
+      where: { status: "active", catalogType: { not: "PLAN" }, ...scopedWhere },
     }),
     prisma.listing.count({
-      where: { status: "sold_out", ...scopedWhere },
+      where: { status: "sold_out", catalogType: { not: "PLAN" }, ...scopedWhere },
     }),
     prisma.order.count({ where: scopedWhere }),
     prisma.order.count({

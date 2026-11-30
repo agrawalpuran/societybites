@@ -135,8 +135,43 @@ function printPlan(plan) {
   }
 }
 
+async function deleteTestMealPlans({ userIds, listingIds, orderIds }) {
+  const subscriptionOr = [];
+  if (userIds.length) {
+    subscriptionOr.push({ buyerId: { in: userIds } });
+    subscriptionOr.push({ sellerId: { in: userIds } });
+    subscriptionOr.push({ plan: { sellerId: { in: userIds } } });
+  }
+  if (listingIds.length) {
+    subscriptionOr.push({ plan: { listingId: { in: listingIds } } });
+  }
+  if (orderIds.length) {
+    subscriptionOr.push({ billOrderId: { in: orderIds } });
+  }
+  if (subscriptionOr.length) {
+    const packs = await prisma.subscription.findMany({
+      where: { OR: subscriptionOr },
+      select: { id: true },
+    });
+    const packIds = packs.map((row) => row.id);
+    if (packIds.length) {
+      await prisma.subscriptionDrop.deleteMany({
+        where: { subscriptionId: { in: packIds } },
+      });
+      await prisma.subscription.deleteMany({ where: { id: { in: packIds } } });
+    }
+  }
+  const planOr = [];
+  if (userIds.length) planOr.push({ sellerId: { in: userIds } });
+  if (listingIds.length) planOr.push({ listingId: { in: listingIds } });
+  if (planOr.length) {
+    await prisma.mealPlan.deleteMany({ where: { OR: planOr } });
+  }
+}
+
 async function apply(plan) {
   const { userIds, societyIds, listingIds, campaignIds, orderIds } = plan;
+  await deleteTestMealPlans({ userIds, listingIds, orderIds });
   if (orderIds.length) {
     await prisma.message.deleteMany({ where: { orderId: { in: orderIds } } });
     await prisma.review.deleteMany({ where: { orderId: { in: orderIds } } });

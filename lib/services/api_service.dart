@@ -14,6 +14,7 @@ import '../models/seller_fssai.dart';
 import '../models/selling_reach.dart';
 import '../models/serving_city.dart';
 import 'auth_config.dart';
+import 'meal_plan_access.dart';
 import 'session_service.dart';
 import 'society_search.dart';
 
@@ -140,6 +141,23 @@ class TokenExpiredException implements Exception {
   TokenExpiredException(this.message);
   @override
   String toString() => message;
+}
+
+class ApiException implements Exception {
+  ApiException(
+    this.message, {
+    this.code,
+    this.statusCode,
+    this.lateDates = const [],
+  });
+
+  final String message;
+  final String? code;
+  final int? statusCode;
+  final List<String> lateDates;
+
+  @override
+  String toString() => 'Exception: $message';
 }
 
 class ApiService {
@@ -294,7 +312,15 @@ class ApiService {
       throw TokenExpiredException(message);
     }
 
-    throw Exception(message);
+    final lateDates = body is Map && body['lateDates'] is List
+        ? (body['lateDates'] as List).map((item) => item.toString()).toList()
+        : const <String>[];
+    throw ApiException(
+      message,
+      code: body is Map ? body['code']?.toString() : null,
+      statusCode: response.statusCode,
+      lateDates: lateDates,
+    );
   }
 
   static bool _isUnauthorizedResponse(http_client.Response response) =>
@@ -523,6 +549,7 @@ class ApiService {
     double? deliveryChargeNearby,
     double? deliveryChargeExtended,
     String? paymentPreference,
+    String? planPayTiming,
     String? kitchenOpensAt,
     String? kitchenClosesAt,
     bool clearKitchenHours = false,
@@ -564,6 +591,7 @@ class ApiService {
         if (deliveryChargeExtended != null)
           'deliveryChargeExtended': deliveryChargeExtended,
         if (paymentPreference != null) 'paymentPreference': paymentPreference,
+        if (planPayTiming != null) 'planPayTiming': planPayTiming,
         if (clearKitchenHours) ...{
           'kitchenOpensAt': null,
           'kitchenClosesAt': null,
@@ -3888,6 +3916,291 @@ class ApiService {
       return AdminCouponSellerPayoutReport.fromJson(
         Map<String, dynamic>.from(_decodeResponse(response) as Map),
       );
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> getMyMealPlans() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/meal-plans/mine'),
+      headers: await _authHeaders(),
+    );
+    if (response.statusCode == 200) {
+      final data = Map<String, dynamic>.from(_decodeResponse(response) as Map);
+      MealPlanAccess.remember(data);
+      return data;
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<List<Map<String, dynamic>>> getMealPlans({
+    String? sellerId,
+  }) async {
+    final uri = Uri.parse('$baseUrl/meal-plans').replace(
+      queryParameters: sellerId == null ? null : {'sellerId': sellerId},
+    );
+    final response = await http.get(uri, headers: await _authHeaders());
+    if (response.statusCode == 200) {
+      final data = _decodeResponse(response);
+      if (data is List) {
+        return data.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+      }
+      return const [];
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> getMealPlan(String id) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/meal-plans/$id'),
+      headers: await _authHeaders(),
+    );
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(_decodeResponse(response) as Map);
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> createMealPlan(
+    Map<String, dynamic> body,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/meal-plans'),
+      headers: await _authHeaders(),
+      body: jsonEncode(body),
+    );
+    if (response.statusCode == 201) {
+      return Map<String, dynamic>.from(_decodeResponse(response) as Map);
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> updateMealPlan({
+    required String id,
+    required Map<String, dynamic> body,
+  }) async {
+    final response = await http.patch(
+      Uri.parse('$baseUrl/meal-plans/$id'),
+      headers: await _authHeaders(),
+      body: jsonEncode(body),
+    );
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(_decodeResponse(response) as Map);
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> setMealPlanStatus({
+    required String id,
+    required String status,
+  }) async {
+    final response = await http.patch(
+      Uri.parse('$baseUrl/meal-plans/$id/status'),
+      headers: await _authHeaders(),
+      body: jsonEncode({'status': status}),
+    );
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(_decodeResponse(response) as Map);
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> quoteMealPlan({
+    required String id,
+    required Map<String, dynamic> body,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/meal-plans/$id/quote'),
+      headers: await _authHeaders(),
+      body: jsonEncode(body),
+    );
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(_decodeResponse(response) as Map);
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> subscribeMealPlan({
+    required String id,
+    required Map<String, dynamic> body,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/meal-plans/$id/subscribe'),
+      headers: await _authHeaders(),
+      body: jsonEncode(body),
+    );
+    if (response.statusCode == 201) {
+      return Map<String, dynamic>.from(_decodeResponse(response) as Map);
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> startMealPlanHoliday({
+    required String id,
+    required String fromDate,
+    required String toDate,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/meal-plans/$id/holiday'),
+      headers: await _authHeaders(),
+      body: jsonEncode({'fromDate': fromDate, 'toDate': toDate}),
+    );
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(_decodeResponse(response) as Map);
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<List<Map<String, dynamic>>> getMySubscriptions() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/subscriptions/mine'),
+      headers: await _authHeaders(),
+    );
+    if (response.statusCode == 200) {
+      final data = _decodeResponse(response);
+      if (data is List) {
+        return data.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+      }
+      return const [];
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> getSubscription(String id) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/subscriptions/$id'),
+      headers: await _authHeaders(),
+    );
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(_decodeResponse(response) as Map);
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> getSubscriptionStatement(String id) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/subscriptions/$id/statement'),
+      headers: await _authHeaders(),
+    );
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(_decodeResponse(response) as Map);
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> skipSubscription({
+    required String id,
+    required Map<String, dynamic> body,
+  }) async {
+    return _postSubscription('/subscriptions/$id/skip', body);
+  }
+
+  static Future<Map<String, dynamic>> pauseSubscription({
+    required String id,
+    required Map<String, dynamic> body,
+  }) async {
+    return _postSubscription('/subscriptions/$id/pause', body);
+  }
+
+  static Future<Map<String, dynamic>> unskipSubscription({
+    required String id,
+    required Map<String, dynamic> body,
+  }) async {
+    return _postSubscription('/subscriptions/$id/unskip', body);
+  }
+
+  static Future<Map<String, dynamic>> cancelSubscription({
+    required String id,
+    Map<String, dynamic> body = const {},
+  }) async {
+    return _postSubscription('/subscriptions/$id/cancel', body);
+  }
+
+  static Future<Map<String, dynamic>> markSubscriptionDropDelivered({
+    required String subscriptionId,
+    required String dropId,
+  }) async {
+    return _postSubscription(
+      '/subscriptions/$subscriptionId/drops/$dropId/delivered',
+      const {},
+    );
+  }
+
+  static Future<Map<String, dynamic>> markSubscriptionDropMissed({
+    required String subscriptionId,
+    required String dropId,
+  }) async {
+    return _postSubscription(
+      '/subscriptions/$subscriptionId/drops/$dropId/missed',
+      const {},
+    );
+  }
+
+  static Future<Map<String, dynamic>> getSellerSubscriptionBoard({
+    String? date,
+    String? kitchenSellerId,
+  }) async {
+    final query = <String, String>{};
+    if (date != null && date.isNotEmpty) query['date'] = date;
+    if (kitchenSellerId != null && kitchenSellerId.isNotEmpty) {
+      query['kitchenSellerId'] = kitchenSellerId;
+    }
+    final uri = Uri.parse('$baseUrl/seller/subscriptions/board').replace(
+      queryParameters: query.isEmpty ? null : query,
+    );
+    final response = await http.get(uri, headers: await _authHeaders());
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(_decodeResponse(response) as Map);
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> deliverTodaySubscriptions({
+    String? planId,
+  }) async {
+    return _postSubscription(
+      '/seller/subscriptions/deliver-today',
+      {if (planId != null) 'planId': planId},
+    );
+  }
+
+  static Future<Map<String, dynamic>> cancelSellerSubscription(String id) async {
+    return _postSubscription('/seller/subscriptions/$id/cancel', const {});
+  }
+
+  static Future<Map<String, dynamic>> updateAdminMealPlanSettings({
+    String? subscriptionsMode,
+    List<String>? subscriptionsAllowlist,
+  }) async {
+    final body = <String, dynamic>{};
+    if (subscriptionsMode != null) body['subscriptionsMode'] = subscriptionsMode;
+    if (subscriptionsAllowlist != null) {
+      body['subscriptionsAllowlist'] = subscriptionsAllowlist;
+    }
+    final response = await http.patch(
+      Uri.parse('$baseUrl/admin/settings'),
+      headers: await _authHeaders(),
+      body: jsonEncode(body),
+    );
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(_decodeResponse(response) as Map);
+    }
+    _throwFromResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> _postSubscription(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl$path'),
+      headers: await _authHeaders(),
+      body: jsonEncode(body),
+    );
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = _decodeResponse(response);
+      if (data is Map) return Map<String, dynamic>.from(data);
+      return const {};
     }
     _throwFromResponse(response);
   }

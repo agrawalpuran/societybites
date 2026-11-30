@@ -5,25 +5,32 @@ import '../web/web_page_frame.dart';
 import '../models/data.dart';
 import '../models/listing_availability.dart';
 import '../services/listing_publish_navigation.dart';
+import '../services/meal_plan_access.dart';
 import '../services/my_listings_cache.dart';
 import '../services/my_listings_prefetch.dart';
 import '../widgets/app_header.dart';
+import '../services/api_service.dart';
 import '../widgets/preorder_widgets.dart';
 import 'add_listing_screen.dart';
+import 'create_meal_plan_screen.dart';
 import 'create_preorder_screen.dart';
 import 'preorder_detail_screen.dart';
 
-enum AddListingOrderType { availableNow, madeToOrder, preOrder }
+enum AddListingOrderType { availableNow, madeToOrder, preOrder, mealPlan }
 
 /// Seller entry for + Add Listing. Routes to existing listing or campaign flows.
 class AddListingTypeScreen extends StatefulWidget {
   const AddListingTypeScreen({
     super.key,
     this.fetchPreorderCatalog,
+    this.fetchCanCreateMealPlan,
   });
 
   /// Test seam. Production loads the seller's PREORDER catalog.
   final Future<List<Map<String, dynamic>>> Function()? fetchPreorderCatalog;
+
+  /// Test seam. Production reads `canCreate` from `GET /meal-plans/mine`.
+  final Future<bool> Function()? fetchCanCreateMealPlan;
 
   @override
   State<AddListingTypeScreen> createState() => _AddListingTypeScreenState();
@@ -32,12 +39,28 @@ class AddListingTypeScreen extends StatefulWidget {
 class _AddListingTypeScreenState extends State<AddListingTypeScreen> {
   AddListingOrderType _selected = AddListingOrderType.availableNow;
   bool? _preorderCatalogEmpty;
+  bool _canCreateMealPlan = MealPlanAccess.canCreate;
   late final Future<void> _catalogLoad;
 
   @override
   void initState() {
     super.initState();
     _catalogLoad = _loadPreorderCatalog();
+    _loadMealPlanAccess();
+  }
+
+  Future<void> _loadMealPlanAccess() async {
+    try {
+      final fetch = widget.fetchCanCreateMealPlan;
+      final allowed = fetch != null
+          ? await fetch()
+          : (await ApiService.getMyMealPlans())['canCreate'] == true;
+      if (!mounted) return;
+      setState(() => _canCreateMealPlan = allowed);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _canCreateMealPlan = false);
+    }
   }
 
   Future<void> _loadPreorderCatalog() async {
@@ -99,6 +122,7 @@ class _AddListingTypeScreenState extends State<AddListingTypeScreen> {
               initialAvailabilityMode: listingAvailabilityMadeToOrder,
             ),
           AddListingOrderType.preOrder => const CreatePreOrderScreen(),
+          AddListingOrderType.mealPlan => const CreateMealPlanScreen(),
         },
       ),
     );
@@ -232,6 +256,23 @@ class _AddListingTypeScreenState extends State<AddListingTypeScreen> {
                       () => _selected = AddListingOrderType.preOrder,
                     ),
                   ),
+                  if (_canCreateMealPlan) ...[
+                    const SizedBox(height: 12),
+                    _TypeCard(
+                      key: const Key('listing-type-meal-plan'),
+                      selected: _selected == AddListingOrderType.mealPlan,
+                      asset: 'assets/images/pre_order.jpg',
+                      title: 'Meal Plan',
+                      badge: 'New',
+                      subtitle: 'Repeat meals for the same families. Weekly or monthly packs.',
+                      description:
+                          'Cook on chosen days and sell a 3, 7 or 10 day pack.',
+                      examples: 'e.g. Lunch thali, Tiffin, Evening snacks',
+                      onTap: () => setState(
+                        () => _selected = AddListingOrderType.mealPlan,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   const _HelpCard(),
                 ],
@@ -275,6 +316,7 @@ class _TypeCard extends StatelessWidget {
     required this.selected,
     required this.asset,
     required this.title,
+    this.badge,
     required this.subtitle,
     required this.description,
     required this.examples,
@@ -284,6 +326,7 @@ class _TypeCard extends StatelessWidget {
   final bool selected;
   final String asset;
   final String title;
+  final String? badge;
   final String subtitle;
   final String description;
   final String examples;
@@ -335,13 +378,40 @@ class _TypeCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF101617),
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF101617),
+                            ),
+                          ),
+                        ),
+                        if (badge != null) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0E5A47),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              badge!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(

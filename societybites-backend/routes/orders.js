@@ -222,6 +222,15 @@ function isOrderSeller(order, userId) {
   );
 }
 
+function assertNotSubscriptionPack(order) {
+  if (order && order.type === "subscription_pack") {
+    const err = new Error("Meal plan bills are managed from Meal plans.");
+    err.statusCode = 400;
+    err.code = "SUBSCRIPTION_BILL";
+    throw err;
+  }
+}
+
 async function restoreReservedInventory(tx, items) {
   for (const item of items) {
     if (!shouldRestoreListingInventory(item.listing)) continue;
@@ -348,6 +357,7 @@ router.get(
 
       const orders = await prisma.order.findMany({
         where: {
+          type: { not: "subscription_pack" },
           items: {
             some: {
               listing: { sellerId },
@@ -368,6 +378,7 @@ router.get(
     const orders = await prisma.order.findMany({
       where: {
         buyerId: req.user.id,
+        type: { not: "subscription_pack" },
         ...(status && { status: String(status) }),
       },
       include: orderInclude,
@@ -394,6 +405,8 @@ router.get(
 
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
+    const dishOrders = { type: { not: "subscription_pack" } };
+    const sellerListings = { sellerId, catalogType: { not: "PLAN" } };
     const [
       todayOrders,
       allSellerOrders,
@@ -407,6 +420,7 @@ router.get(
     ] = await Promise.all([
       prisma.order.findMany({
         where: {
+          ...dishOrders,
           items: { some: { listing: { sellerId } } },
           createdAt: { gte: startOfToday },
         },
@@ -414,20 +428,22 @@ router.get(
       }),
       prisma.order.findMany({
         where: {
+          ...dishOrders,
           items: { some: { listing: { sellerId } } },
           createdAt: { gte: startOfWeek },
         },
         include: { items: { include: { listing: true } } },
       }),
-      prisma.listing.count({ where: { sellerId } }),
+      prisma.listing.count({ where: sellerListings }),
       prisma.review.findMany({
         where: { listing: { sellerId } },
         select: { rating: true },
       }),
-      prisma.listing.count({ where: { sellerId, status: "active" } }),
-      prisma.listing.count({ where: { sellerId, status: "sold_out" } }),
+      prisma.listing.count({ where: { ...sellerListings, status: "active" } }),
+      prisma.listing.count({ where: { ...sellerListings, status: "sold_out" } }),
       prisma.order.findMany({
         where: {
+          ...dishOrders,
           items: { some: { listing: { sellerId } } },
           status: "completed",
         },
@@ -435,6 +451,7 @@ router.get(
       }),
       prisma.order.findMany({
         where: {
+          ...dishOrders,
           items: { some: { listing: { sellerId } } },
           status: "completed",
           completedAt: { gte: startOfMonth },
@@ -859,6 +876,13 @@ router.post(
       if (listing.sellerId === req.user.id) {
         return res.status(400).json({
           error: "You cannot order your own listing",
+        });
+      }
+
+      if (listing.catalogType === "PLAN") {
+        return res.status(400).json({
+          error: "Meal plans are bought from the Meal plans screen.",
+          code: "PLAN_NOT_ORDERABLE",
         });
       }
 
@@ -1369,6 +1393,8 @@ router.patch(
       return res.status(404).json({ error: "Order not found" });
     }
 
+    assertNotSubscriptionPack(order);
+
     const isBuyer = order.buyerId === req.user.id;
     const isSeller = isOrderSeller(order, req.user.id);
 
@@ -1626,6 +1652,8 @@ router.post(
       return res.status(404).json({ error: "Order not found" });
     }
 
+    assertNotSubscriptionPack(order);
+
     if (!sellerCanDecline(order)) {
       return res.status(400).json({
         error: `Cannot reject an order with status "${order.status}"`,
@@ -1686,6 +1714,8 @@ router.patch(
     if (!order) {
       return res.status(404).json({ error: "Order not found" });
     }
+
+    assertNotSubscriptionPack(order);
 
     const isSeller = order.items.some(
       (item) => item.listing.sellerId === req.user.id

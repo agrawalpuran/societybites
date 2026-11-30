@@ -8,6 +8,7 @@ const orderRoutes = require("../routes/orders");
 const {
   resolveDateRange,
   computeInsights,
+  computeMealPlanInsights,
   addDaysYmd,
   formatIstYmd,
 } = require("../lib/sellerInsights");
@@ -159,6 +160,70 @@ async function main() {
     orders: [],
   });
   assert(neverSold.empty === "none", "no lifetime orders");
+  assert(neverSold.mealPlans.packSalesPaid === 0, "dish-only period has no pack sales");
+  assert(neverSold.mealPlans.mealsDeliveredCount === 0, "dish-only period has no meals");
+
+  const packInsights = computeMealPlanInsights({
+    paidBills: [{ total: 1200, planId: "plan-1", planName: "Lunch thali" }],
+    deliveredDrops: [
+      { pricePerMeal: 100, planId: "plan-1", planName: "Lunch thali" },
+      { pricePerMeal: 100, planId: "plan-1", planName: "Lunch thali" },
+    ],
+    outstandingBills: [{ total: 600 }],
+    activePacks: 1,
+  });
+  const withPack = computeInsights({
+    sellerId: "seller-a",
+    range: last7,
+    lifetimeOrderCount: 4,
+    orders: [
+      {
+        id: "1",
+        orderNumber: "SB-1",
+        status: "completed",
+        createdAt: new Date("2026-09-22T10:00:00+05:30"),
+        buyer: { name: "Asha" },
+        items: [
+          {
+            listingId: "dhokla",
+            quantity: 2,
+            unitPrice: 100,
+            listing: { id: "dhokla", name: "Dad's Dhokla", sellerId: "seller-a" },
+          },
+        ],
+      },
+      {
+        id: "pack-1",
+        type: "subscription_pack",
+        orderNumber: "PACK-1",
+        status: "completed",
+        createdAt: new Date("2026-09-01T10:00:00+05:30"),
+        buyer: { name: "Pack Buyer" },
+        items: [
+          {
+            listingId: "carrier",
+            quantity: 1,
+            unitPrice: 1200,
+            listing: { id: "carrier", name: "Lunch thali", sellerId: "seller-a" },
+          },
+        ],
+      },
+    ],
+    mealPlans: packInsights,
+  });
+  assert(withPack.summary.sales === 200, "a pack bill does not increase dish sales");
+  assert(withPack.summary.orders === 1, "a pack bill is not a dish order");
+  assert(
+    withPack.recentOrders.every((row) => row.orderNumber !== "PACK-1"),
+    "recent orders omit the pack bill"
+  );
+  assert(withPack.mealPlans.packSalesPaid === 1200, "pack cash is packSalesPaid");
+  assert(withPack.mealPlans.packsPaidCount === 1, "one confirmed pack bill");
+  assert(withPack.mealPlans.mealsDeliveredCount === 2, "delivered drops in range count");
+  assert(withPack.mealPlans.mealsDeliveredValue === 200, "meal value uses pricePerMeal");
+  assert(withPack.mealPlans.outstandingPayAfterAmount === 600, "pay-after book is current");
+  assert(withPack.mealPlans.topPlans[0].name === "Lunch thali", "top plan name");
+  assert(withPack.mealPlans.topPlans[0].mealsDelivered === 2, "top plan meal count");
 
   const seller = await prisma.user.findUnique({ where: { phone: SEED_SELLER_PHONE } });
   const buyer = await prisma.user.findUnique({ where: { phone: SEED_BUYER_PHONE } });

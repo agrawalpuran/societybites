@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../firebase_options.dart';
 import 'api_service.dart';
+import 'deep_link_navigation.dart';
 import 'order_push_coordinator.dart';
 import '../screens/main_shell_screen.dart';
 import '../widgets/seller_incoming_order_alert.dart';
@@ -338,6 +339,13 @@ class PushNotificationService {
   }
 
   static Future<void> _openFromNotification(RemoteMessage message) async {
+    if (message.data['type']?.toString() == 'subscription_update') {
+      final nav = navigatorKey.currentState;
+      if (nav != null) {
+        await DeepLinkNavigation.openSubscriptionUpdate(nav, message.data);
+      }
+      return;
+    }
     if (_isMarketingPush(message)) {
       onOpenShellTab?.call(0);
       return;

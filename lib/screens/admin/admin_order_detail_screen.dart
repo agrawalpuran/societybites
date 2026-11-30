@@ -573,7 +573,8 @@ String _label(String? raw) {
 
 String _orderTypeLabel(String? type) {
   if (type == 'pre_order') return 'Pre-order';
-  return 'Regular';
+  if (type == null || type.isEmpty || type == 'regular') return 'Regular';
+  return type;
 }
 
 String _fulfilmentLabel(String? method) {

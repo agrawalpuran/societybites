@@ -6,6 +6,7 @@ const {
   canEnableSellingDespiteFssai,
 } = require("./fssaiCompliance");
 const { isFssaiSellingRequirementEnabled } = require("./fssaiRequirement");
+const { normalizePlanPayTiming } = require("./subscriptions/subscriptionSetting");
 
 const SELLING_REACH_LEVELS = Object.freeze({
   MY_SOCIETY: "MY_SOCIETY",
@@ -299,6 +300,7 @@ async function attachSellingReach(user, prismaClient) {
     fulfilmentMode: (user && user.fulfilmentMode) || DEFAULT_FULFILMENT_MODE,
     fulfilment: serializeFulfilment(user),
     paymentPreference: serializePaymentPreference(user),
+    planPayTiming: normalizePlanPayTiming(user && user.planPayTiming),
     fssai: fssaiPayload,
   };
 }

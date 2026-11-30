@@ -19,6 +19,7 @@ These are in the source and wired through the API. Detail and limits are in [PRO
 - Public kitchen page by slug.
 - Configurable platform fee, default zero.
 - Optional WhatsApp Cloud API and optional Cashfree, both behind switches.
+- Meal plans in the working tree, not committed. A seller offers pack lengths of 3, 7, and 10 days. Each cook day has a dish name. Buyers browse, subscribe, and open a pack in the app. The kill switch defaults to off. Buyer swap of two dishes inside one pack is version 2 and is not built. The day-to-day journey was not verified. The screens were not checked on a device. Production was not migrated.
 
 ## Immediate priorities
 
@@ -38,6 +39,10 @@ These are in the source and wired through the API. Detail and limits are in [PRO
 - Kitchen subdomains `{slug}.societyeats.com` for every seller. The app and `GET /public/kitchens/:slug` exist. Wildcard hosting does not.
 - Seller staff beyond a view-only owner, including revoke.
 - FSSAI enforcement, which is implemented and default off.
+
+**Designed, not built:**
+
+- None of the meal-plan v1 scope remains in this list. Buyer swap of two dishes inside one pack stays version 2.
 
 **Recommendation:**
 

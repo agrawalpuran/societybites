@@ -32,6 +32,7 @@ import 'admin/admin_shell_screen.dart';
 import 'guest_landing_screen.dart';
 import 'main_shell_screen.dart';
 import 'help_center_screen.dart';
+import 'my_subscriptions_screen.dart';
 import 'report_issue_screen.dart';
 import 'legal_screen.dart';
 import 'login_screen.dart';
@@ -745,6 +746,20 @@ class ProfileScreenState extends State<ProfileScreen> {
 
     if (confirmed != true || !mounted) return;
     await _deleteAccount();
+  }
+
+  Widget _myMealPlansTile() {
+    return ProfileMenuTile(
+      icon: Icons.calendar_month_outlined,
+      title: 'My meal plans',
+      subtitle: 'Packs you have subscribed to',
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const MySubscriptionsScreen()),
+        );
+      },
+    );
   }
 
   Future<void> _deleteAccount() async {
@@ -2236,13 +2251,15 @@ class ProfileScreenState extends State<ProfileScreen> {
           _role == null ||
           _canOpenAdminPortal) ...[
         const _WebSectionLabel('ACCOUNT'),
-        if (_role == 'buyer' || _role == null)
+        if (_role == 'buyer' || _role == null) ...[
+          _myMealPlansTile(),
           ProfileMenuTile(
             icon: Icons.storefront_rounded,
             title: 'Start Selling',
             subtitle: 'List food for neighbors in your society',
             onTap: _enableSelling,
           ),
+        ],
         if (_canOpenAdminPortal)
           ProfileMenuTile(
             icon: Icons.admin_panel_settings_rounded,
@@ -2522,7 +2539,8 @@ class ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ),
                             const SizedBox(height: 10),
-                            if (_role == 'buyer' || _role == null)
+                            if (_role == 'buyer' || _role == null) ...[
+                              _myMealPlansTile(),
                               ProfileMenuTile(
                                 icon: Icons.storefront_rounded,
                                 title: 'Start Selling',
@@ -2530,6 +2548,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                                     'List food for neighbors in your society',
                                 onTap: _enableSelling,
                               ),
+                            ],
                             if (_canOpenAdminPortal)
                               ProfileMenuTile(
                                 icon: Icons.admin_panel_settings_rounded,

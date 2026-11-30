@@ -942,6 +942,7 @@ class Order {
   bool get isRejected => status == 'rejected';
   bool get isCancelled => status == 'cancelled';
   bool get isPreOrder => type == 'pre_order';
+  bool get isSubscriptionPack => type == 'subscription_pack';
   bool get canCancelPreOrder =>
       isPreOrder &&
       campaignOrderCutoffAt != null &&

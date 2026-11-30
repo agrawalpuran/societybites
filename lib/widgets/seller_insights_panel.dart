@@ -274,19 +274,69 @@ class _InsightsBody extends StatelessWidget {
 
   String get empty => data['empty']?.toString() ?? '';
 
+  Widget? get mealPlansSection {
+    final raw = data['mealPlans'];
+    if (raw is! Map) return null;
+    final plans = Map<String, dynamic>.from(raw);
+    final paid = (plans['packsPaidCount'] as num?)?.toInt() ?? 0;
+    final active = (plans['activePacks'] as num?)?.toInt() ?? 0;
+    final dueCount = (plans['outstandingPayAfterCount'] as num?)?.toInt() ?? 0;
+    if (paid <= 0 && active <= 0 && dueCount <= 0) return null;
+    final sales = (plans['packSalesPaid'] as num?)?.toDouble() ?? 0;
+    final meals = (plans['mealsDeliveredCount'] as num?)?.toInt() ?? 0;
+    final mealValue = (plans['mealsDeliveredValue'] as num?)?.toDouble() ?? 0;
+    final due = (plans['outstandingPayAfterAmount'] as num?)?.toDouble() ?? 0;
+    return _SectionCard(
+      title: 'Meal plans',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _MealPlanLine(label: 'Pack sales paid', value: _rupees(sales)),
+          const SizedBox(height: 8),
+          _MealPlanLine(
+            label: 'Meals delivered',
+            value: '$meals · ${_rupees(mealValue)}',
+          ),
+          const SizedBox(height: 8),
+          _MealPlanLine(
+            label: 'Outstanding pay-after',
+            value: _rupees(due),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _withMealPlans(Widget body) {
+    final section = mealPlansSection;
+    if (section == null) return body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        body,
+        const SizedBox(height: 12),
+        section,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (empty == 'none') {
-      return const _EmptyCard(
-        title: 'No orders yet',
-        body:
-            'Your sales insights will appear here once customers start ordering.',
+      return _withMealPlans(
+        const _EmptyCard(
+          title: 'No orders yet',
+          body:
+              'Your sales insights will appear here once customers start ordering.',
+        ),
       );
     }
     if (empty == 'period') {
-      return const _EmptyCard(
-        title: 'No sales in this period',
-        body: 'Try another date range to see earlier kitchen activity.',
+      return _withMealPlans(
+        const _EmptyCard(
+          title: 'No sales in this period',
+          body: 'Try another date range to see earlier kitchen activity.',
+        ),
       );
     }
 
@@ -401,11 +451,16 @@ class _InsightsBody extends StatelessWidget {
                     ],
                   ),
           );
+          final mealSection = mealPlansSection;
           if (constraints.maxWidth < 900) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 kpis,
+                if (mealSection != null) ...[
+                  const SizedBox(height: 12),
+                  mealSection,
+                ],
                 const SizedBox(height: 12),
                 trendCard,
                 const SizedBox(height: 12),
@@ -421,6 +476,10 @@ class _InsightsBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               kpis,
+              if (mealSection != null) ...[
+                const SizedBox(height: 12),
+                mealSection,
+              ],
               const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -446,6 +505,7 @@ class _InsightsBody extends StatelessWidget {
       );
     }
 
+    final mealSection = mealPlansSection;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -470,6 +530,10 @@ class _InsightsBody extends StatelessWidget {
             ),
           ],
         ),
+        if (mealSection != null) ...[
+          const SizedBox(height: 12),
+          mealSection,
+        ],
         const SizedBox(height: 12),
         _SectionCard(
           title: 'Sales & orders',
@@ -529,6 +593,40 @@ class _InsightsBody extends StatelessWidget {
       return '₹${value.toStringAsFixed(0)}';
     }
     return '₹${value.toStringAsFixed(2)}';
+  }
+}
+
+class _MealPlanLine extends StatelessWidget {
+  const _MealPlanLine({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF6A7774),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF101617),
+          ),
+        ),
+      ],
+    );
   }
 }
 

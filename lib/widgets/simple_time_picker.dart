@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../web/web_breakpoints.dart';
+
 const _minuteSteps = [0, 15, 30, 45];
 
 TimeOfDay snapToSimpleTime(TimeOfDay time) {
@@ -43,27 +45,64 @@ Future<DateTime?> pickDateAndSimpleTime(
   return DateTime(date.year, date.month, date.day, time.hour, time.minute);
 }
 
+TimeOfDay snapToMinuteSteps(TimeOfDay time, List<int> steps) {
+  if (steps.isEmpty) return time;
+  final nearest = steps.reduce(
+    (best, step) =>
+        (step - time.minute).abs() < (best - time.minute).abs() ? step : best,
+  );
+  return TimeOfDay(hour: time.hour, minute: nearest);
+}
+
 Future<TimeOfDay?> showSimpleTimePicker(
   BuildContext context, {
   required TimeOfDay initialTime,
+  List<int> minuteSteps = const [0, 15, 30, 45],
 }) {
+  final sheet = SafeArea(
+    top: false,
+    child: _SimpleTimeSheet(
+      initialTime: snapToMinuteSteps(initialTime, minuteSteps),
+      minuteSteps: minuteSteps,
+    ),
+  );
+  // Wide web keeps the shell's cart bar on screen. A bottom sheet lands
+  // under that bar. A centered dialog stays clear of it.
+  if (useWebMarketplaceLayout(context)) {
+    return showDialog<TimeOfDay>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: sheet,
+        ),
+      ),
+    );
+  }
   return showModalBottomSheet<TimeOfDay>(
     context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (ctx) => SafeArea(
-      top: false,
-      child: _SimpleTimeSheet(initialTime: snapToSimpleTime(initialTime)),
-    ),
+    builder: (ctx) => sheet,
   );
 }
 
 class _SimpleTimeSheet extends StatefulWidget {
-  const _SimpleTimeSheet({required this.initialTime});
+  const _SimpleTimeSheet({
+    required this.initialTime,
+    required this.minuteSteps,
+  });
 
   final TimeOfDay initialTime;
+  final List<int> minuteSteps;
 
   @override
   State<_SimpleTimeSheet> createState() => _SimpleTimeSheetState();
@@ -92,13 +131,11 @@ class _SimpleTimeSheetState extends State<_SimpleTimeSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        16,
-        20,
-        16 + MediaQuery.of(context).viewInsets.bottom,
-      ),
+    final below = MediaQuery.viewInsetsOf(context).bottom +
+        MediaQuery.viewPaddingOf(context).bottom;
+    return SingleChildScrollView(
+      child: Padding(
+      padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + below),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,7 +184,7 @@ class _SimpleTimeSheetState extends State<_SimpleTimeSheet> {
                 child: _WheelField(
                   label: 'Min',
                   value: _minute,
-                  items: _minuteSteps,
+                  items: widget.minuteSteps,
                   format: (value) => value.toString().padLeft(2, '0'),
                   onChanged: (value) => setState(() => _minute = value),
                 ),
@@ -197,6 +234,7 @@ class _SimpleTimeSheetState extends State<_SimpleTimeSheet> {
             ],
           ),
         ],
+      ),
       ),
     );
   }

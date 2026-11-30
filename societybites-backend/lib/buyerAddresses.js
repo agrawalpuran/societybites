@@ -5,6 +5,7 @@ const {
   mapPlaceDetails,
   findOrCreateSocietyFromPlace,
 } = require("./societyFromPlace");
+const { assertNoOpenAsBuyer } = require("./subscriptions/subscriptionGuards");
 
 const MAX_PLACES = 8;
 
@@ -253,6 +254,16 @@ async function selectBuyerAddress(user, addressId) {
     where: { id: String(addressId), userId: user.id },
   });
   if (!row) throw httpError(404, "Place not found");
+
+  const current = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { societyId: true, flatId: true },
+  });
+  const societyChanged = !current || current.societyId !== row.societyId;
+  const flatChanged = !current || current.flatId !== row.flatId;
+  if (societyChanged || flatChanged) {
+    await assertNoOpenAsBuyer(prisma, user.id, "move");
+  }
 
   await prisma.$transaction([
     prisma.buyerAddress.updateMany({

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:societybites/models/data.dart';
 import 'package:societybites/screens/add_listing_screen.dart';
+import 'package:societybites/services/meal_plan_access.dart';
 import 'package:societybites/screens/add_listing_type_screen.dart';
 import 'package:societybites/screens/create_preorder_screen.dart';
 
@@ -27,6 +30,7 @@ void main() {
       MaterialApp(
         home: AddListingTypeScreen(
           fetchPreorderCatalog: () async => [],
+          fetchCanCreateMealPlan: () async => false,
         ),
       ),
     );
@@ -96,6 +100,7 @@ void main() {
               'catalogType': listingCatalogPreorder,
             },
           ],
+          fetchCanCreateMealPlan: () async => false,
         ),
       ),
     );
@@ -120,8 +125,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: AddListingTypeScreen(
-            fetchPreorderCatalog: () async => [],
-          ),
+          fetchPreorderCatalog: () async => [],
+          fetchCanCreateMealPlan: () async => false,
+        ),
         ),
       );
       await tester.pump();
@@ -156,8 +162,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: AddListingTypeScreen(
-            fetchPreorderCatalog: () async => [],
-          ),
+          fetchPreorderCatalog: () async => [],
+          fetchCanCreateMealPlan: () async => false,
+        ),
         ),
       );
       await tester.pump();
@@ -197,6 +204,7 @@ void main() {
                 'catalogType': listingCatalogPreorder,
               },
             ],
+            fetchCanCreateMealPlan: () async => false,
           ),
         ),
       );
@@ -240,5 +248,61 @@ void main() {
     expect(find.byType(AddListingTypeScreen), findsNothing);
     expect(find.text('Available now order'), findsOneWidget);
     expect(find.text('What type of order is this?'), findsNothing);
+  });
+
+  testWidgets('Meal Plan card appears only when the seller can create one',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AddListingTypeScreen(
+          fetchPreorderCatalog: () async => [],
+          fetchCanCreateMealPlan: () async => false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Meal Plan', skipOffstage: false), findsNothing);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AddListingTypeScreen(
+          key: const Key('meal-plan-allowed'),
+          fetchPreorderCatalog: () async => [],
+          fetchCanCreateMealPlan: () async => true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Meal Plan', skipOffstage: false), findsOneWidget);
+    expect(find.text('New', skipOffstage: false), findsOneWidget);
+    expect(
+      find.text('Repeat meals for the same families. Weekly or monthly packs.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Meal Plan card is visible on the first frame when already allowed',
+      (tester) async {
+    MealPlanAccess.canCreate = true;
+    addTearDown(() => MealPlanAccess.canCreate = false);
+    final gate = Completer<bool>();
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete(true);
+    });
+    await tester.binding.setSurfaceSize(const Size(800, 1800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AddListingTypeScreen(
+          fetchPreorderCatalog: () async => [],
+          fetchCanCreateMealPlan: () => gate.future,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Meal Plan'), findsOneWidget);
   });
 }

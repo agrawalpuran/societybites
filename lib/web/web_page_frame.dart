@@ -42,6 +42,42 @@ Widget panelOnWeb(
   );
 }
 
+/// A short confirm or picker. On wide web this is a centered dialog so the
+/// shell's bottom bar cannot cover it. On a phone it is a bottom sheet
+/// above the system navigation bar.
+Future<T?> showClearSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  double maxWidth = 480,
+}) {
+  if (useWebMarketplaceLayout(context)) {
+    return showDialog<T>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: SingleChildScrollView(child: builder(ctx)),
+        ),
+      ),
+    );
+  }
+  return showModalBottomSheet<T>(
+    context: context,
+    useRootNavigator: true,
+    useSafeArea: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: builder,
+  );
+}
+
 /// Centers a page on wide web. On Android, iOS, and narrow Chrome this
 /// returns [page] unchanged.
 Widget centerOnWeb(

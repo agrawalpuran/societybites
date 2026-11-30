@@ -34,6 +34,13 @@ const UNIT = [
   "whatsapp-cloud",
   "upi-account-type",
   "delivery-prorouting",
+  "subscription-schedule",
+  "subscription-ledger",
+  "subscription-setting",
+  "subscription-meal-plan",
+  "subscription-guards",
+  "subscription-reconcile",
+  "seller-insights",
 ];
 
 /**
@@ -69,6 +76,7 @@ const REGRESSION = [
   "kitchen-moves",
   "test-otp",
   "app-force-update",
+  "subscription-journeys",
 ];
 
 function suitePath(name) {
@@ -99,8 +107,8 @@ function parseArgs(argv) {
   return REGRESSION;
 }
 
-function looksFailed(code, output) {
-  if (code !== 0 && code !== null) return true;
+function looksFailed(code, output, timedOut) {
+  if (timedOut || code !== 0) return true;
   return /^\s*(Error|AssertionError|\w*Error):/m.test(output);
 }
 
@@ -123,12 +131,15 @@ function runSuite(name) {
       output += text;
       process.stderr.write(text);
     });
+    let timedOut = false;
     const timer = setTimeout(() => {
-      child.kill("SIGKILL");
+      timedOut = true;
+      console.error(`\nTIMEOUT ${name} after ${timeoutMs}ms`);
+      child.kill();
     }, timeoutMs);
     child.on("exit", (code) => {
       clearTimeout(timer);
-      resolve({ name, failed: looksFailed(code, output) });
+      resolve({ name, failed: looksFailed(code, output, timedOut) });
     });
   });
 }

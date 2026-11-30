@@ -26,6 +26,9 @@ const { assertSellerFulfilmentUpdate } = require("../lib/sellerFulfilment");
 const {
   assertSellerPaymentPreferenceUpdate,
 } = require("../lib/sellerPaymentPreference");
+const {
+  assertPlanPayTimingUpdate,
+} = require("../lib/subscriptions/subscriptionSetting");
 const { assertKitchenHoursUpdate } = require("../lib/kitchenHours");
 const { acceptSellerTermsAndEnable } = require("../lib/sellerTerms");
 const { deleteAuthenticatedAccount } = require("../lib/accountDeletion");
@@ -430,6 +433,7 @@ router.patch(
       deliveryChargeNearby,
       deliveryChargeExtended,
       paymentPreference,
+      planPayTiming,
       kitchenOpensAt,
       kitchenClosesAt,
       hideFlatNumber,
@@ -546,6 +550,13 @@ router.patch(
       const nextRole = data.role || req.user.role;
       data.paymentPreference = assertSellerPaymentPreferenceUpdate({
         requested: paymentPreference,
+        role: nextRole,
+      });
+    }
+    if (planPayTiming !== undefined) {
+      const nextRole = data.role || req.user.role;
+      data.planPayTiming = assertPlanPayTimingUpdate({
+        requested: planPayTiming,
         role: nextRole,
       });
     }

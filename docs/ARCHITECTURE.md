@@ -95,6 +95,14 @@ Important Flutter areas:
 
 Business rules sit in `societybites-backend/lib/`. Route files should call those modules. Shared HTTP helpers are `utils/asyncHandler.js`, `utils/listingSerializer.js`, and `utils/notifications.js`.
 
+Meal-plan date math is pure. `lib/subscriptions/istTime.js` does IST calendar arithmetic. `schedule.js` builds pack dates, the next replacement cook day, and skip cutoff (`FREE`, `LATE`, `LOCKED`). `ledger.js` builds the read-only pack statement from drops and the bill. Nothing in these three files reads the database.
+
+`lib/subscriptions/subscriptionSetting.js` reads `AppSetting` keys `subscriptions_mode` and `subscriptions_allowlist`. Missing or invalid mode is `off`. Allowlist checks the seller phone only. `GET` and `PATCH /admin/settings` return and write those fields. `PATCH /auth/me/profile` stores seller `planPayTiming`.
+
+`POST /meal-plans` creates a carrier `Listing` (`catalogType` `PLAN`, `status` `inactive`) and a `MealPlan`. Seller routes are mine, create, edit, and status. Buyers in the same society can list and open a plan when the kill switch allows that seller. `POST /orders` rejects the carrier with `PLAN_NOT_ORDERABLE`. A non-GET listing route whose id is the carrier returns `PLAN_CARRIER`. Seller dish stats omit `subscription_pack` orders and `PLAN` listings. `POST /meal-plans/:id/quote` and `POST /meal-plans/:id/subscribe` create the pack preview and the pack. Subscribe writes the bill `Order` (`type` `subscription_pack`, `accepted`, direct UPI) inside one transaction, with `Subscription` and `SubscriptionDrop` rows. `PAY_AFTER` starts `active` when the seller allows it and the buyer has a paid ended pack and no unpaid bill. Seller confirm of that bill sets it `completed` in the same write and activates an advance pack. Buyer and kitchen order lists omit the bill. `PATCH /orders/:id/status`, reject, and ready-by return 400 `SUBSCRIPTION_BILL`. `POST /reviews` rejects a pack bill. Skip, pause, undo, delivered, missed, holiday, cancel, statement, and the subscription list are mounted. A reconcile pass also runs on a timer from `index.js`. Selecting another saved place, requesting or approving a kitchen move, and deleting an account are refused while a pack is open. Migration `20261127120000_meal_plans` is applied on UAT host `aws-1-ap-southeast-2.pooler.supabase.com`. It is not applied on the production host `aws-1-ap-south-1.pooler.supabase.com`. The day-to-day journey was not verified. The Flutter buyer screens are Home, Meal plans, the plan page, My meal plans, and the pack page. A pack bill opens the existing payment screen with meal-plan copy. A push with data type `subscription_update` opens the pack for a buyer and the seller board for a seller. Pack detail includes `sellerName`. Each drop includes `canUndo`.
+
+A seller offers pack lengths of 3, 7, and 10 days, and cadences of every day, every second day, and every third day. `MealPlan.dayMenu` stores one dish name for each cook day. A plan cannot be opened until every selected cook day has a name of 2 to 40 characters. Each new meal row, including a replacement, copies that name into `SubscriptionDrop.menuLabel`. A later edit of the plan does not rewrite labels already stored. A buyer swap of two dish names inside one pack is version 2 and is not built. There is no swap route. The modules are `mealPlan.js`, `mealPlanInput.js`, `billOrder.js`, `subscriptionService.js`, `subscriptionActions.js`, `subscriptionGuards.js`, and `subscriptionReconcileJob.js`.
+
 Request logs omit `/health` and `/ready`. JSON body limit is 8mb. Cashfree webhook raw body is kept only for paths starting with `/webhooks/cashfree`.
 
 Global error behavior:
@@ -113,7 +121,7 @@ PostgreSQL through Prisma. The runtime connection is expected to be the Supabase
 
 Most lifecycle fields are strings, not Prisma enums. Coupon fields are the exception and use Prisma enums. Changing a string status is an application change in the route or library that interprets it, plus a data migration if old rows must move.
 
-`AppSetting` is the key-value store for platform fee, payment provider, WhatsApp toggle, serving cities, FSSAI enforcement, force-update builds, and the last marketing push time. A partner-delivery provider key is **designed**, not shipped; see [PARTNER_DELIVERY_POC.md](PARTNER_DELIVERY_POC.md).
+`AppSetting` is the key-value store for platform fee, payment provider, WhatsApp toggle, serving cities, FSSAI enforcement, force-update builds, the last marketing push time, and the meal-plan kill switch (`subscriptions_mode`, `subscriptions_allowlist`). A partner-delivery provider key is **designed**, not shipped; see [PARTNER_DELIVERY_POC.md](PARTNER_DELIVERY_POC.md).
 
 ## Authentication
 

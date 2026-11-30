@@ -117,6 +117,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Meal plans'), findsNothing);
     expect(find.text('No orders yet'), findsOneWidget);
     expect(
       find.text(
@@ -145,5 +146,80 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(calls, 2);
+  });
+
+  testWidgets('meal plans section sits under the summary', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SellerInsightsPanel(
+              fetchInsights: ({required preset, from, to}) async => {
+                'empty': null,
+                'summary': {
+                  'orders': 1,
+                  'sales': 200,
+                  'itemsSold': 2,
+                  'averageOrderValue': 200,
+                },
+                'statusBreakdown': [],
+                'dailyTrend': [],
+                'topItems': [],
+                'recentOrders': [],
+                'mealPlans': {
+                  'packSalesPaid': 1200,
+                  'packsPaidCount': 2,
+                  'mealsDeliveredCount': 11,
+                  'mealsDeliveredValue': 1100,
+                  'outstandingPayAfterAmount': 600,
+                  'outstandingPayAfterCount': 1,
+                  'activePacks': 3,
+                },
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Meal plans'), findsOneWidget);
+    expect(find.text('Pack sales paid'), findsOneWidget);
+    expect(find.text('₹1200'), findsOneWidget);
+    expect(find.text('Meals delivered'), findsOneWidget);
+    expect(find.text('11 · ₹1100'), findsOneWidget);
+    expect(find.text('Outstanding pay-after'), findsOneWidget);
+    expect(find.text('₹600'), findsOneWidget);
+    expect(find.text('Sales'), findsOneWidget);
+  });
+
+  testWidgets('meal plans section stays hidden when the seller has none',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SellerInsightsPanel(
+            fetchInsights: ({required preset, from, to}) async => {
+              'empty': 'period',
+              'summary': {
+                'orders': 0,
+                'sales': 0,
+                'itemsSold': 0,
+                'averageOrderValue': 0,
+              },
+              'mealPlans': {
+                'packSalesPaid': 0,
+                'packsPaidCount': 0,
+                'mealsDeliveredCount': 0,
+                'outstandingPayAfterCount': 0,
+                'activePacks': 0,
+              },
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No sales in this period'), findsOneWidget);
+    expect(find.text('Meal plans'), findsNothing);
   });
 }

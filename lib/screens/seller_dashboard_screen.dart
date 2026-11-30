@@ -10,6 +10,7 @@ import '../widgets/order_items_list.dart';
 import '../widgets/order_fulfilment_banner.dart';
 import '../widgets/partner_delivery_card.dart';
 import '../models/data.dart';
+import '../models/meal_plan.dart';
 import '../models/kitchen_order_category.dart';
 import '../models/order_lifecycle.dart';
 import '../models/seller_order_history.dart';
@@ -29,7 +30,10 @@ import '../widgets/seller_order_detail_sheet.dart';
 import '../widgets/profile_menu_tile.dart';
 import '../widgets/simple_time_picker.dart';
 import '../widgets/requested_ready_summary.dart';
+import '../widgets/meal_plan_widgets.dart';
 import '../widgets/seller_insights_panel.dart';
+import 'seller_meal_plans_screen.dart';
+import 'seller_plan_board_screen.dart';
 import '../widgets/content_skeleton.dart';
 import '../widgets/pull_refresh_gate.dart';
 import '../widgets/status_banner.dart';
@@ -53,6 +57,7 @@ class SellerDashboardScreen extends StatefulWidget {
     this.onStartSelling,
     this.fetchOrders,
     this.fetchCampaigns,
+    this.fetchMealPlans,
     this.kitchenSellerId,
     this.readOnly = false,
     this.oversightStoreName,
@@ -78,6 +83,9 @@ class SellerDashboardScreen extends StatefulWidget {
 
   /// Test seam. Production uses [ApiService.getPreOrderCampaigns].
   final Future<List<Map<String, dynamic>>> Function()? fetchCampaigns;
+
+  /// Test seam. When order loading is already faked and this is null, the meal-plan card stays hidden.
+  final Future<SellerMealPlansHome?> Function()? fetchMealPlans;
 
   /// When set, load this kitchen (owner oversight). Null = caller's own kitchen.
   final String? kitchenSellerId;
@@ -1303,6 +1311,7 @@ class SellerDashboardScreenState extends State<SellerDashboardScreen> {
                         SliverToBoxAdapter(child: _buildKitchenTypeSelector()),
                         if (_showPreOrdersSection)
                           SliverToBoxAdapter(child: _buildPreOrdersSection()),
+                        SliverToBoxAdapter(child: _buildMealPlansCard()),
                         if (_error != null && _hasSuccessfullyLoaded)
                           SliverToBoxAdapter(
                             child: Padding(
@@ -1468,6 +1477,7 @@ class SellerDashboardScreenState extends State<SellerDashboardScreen> {
                               SliverToBoxAdapter(
                                 child: _buildPreOrdersSection(),
                               ),
+                            SliverToBoxAdapter(child: _buildMealPlansCard()),
                             if (_error != null && _hasSuccessfullyLoaded)
                               SliverToBoxAdapter(
                                 child: Padding(
@@ -1875,6 +1885,26 @@ class SellerDashboardScreenState extends State<SellerDashboardScreen> {
         constraints: const BoxConstraints(maxWidth: 420),
         child: card,
       ),
+    );
+  }
+
+  Widget _buildMealPlansCard() {
+    return SellerMealPlansDashboardCard(
+      load: widget.fetchOrders != null && widget.fetchMealPlans == null
+          ? () async => null
+          : widget.fetchMealPlans,
+      onToday: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SellerPlanBoardScreen()),
+        );
+      },
+      onManage: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SellerMealPlansScreen()),
+        );
+      },
     );
   }
 

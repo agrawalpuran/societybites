@@ -175,6 +175,9 @@ Names and purpose only. Required means the feature fails without them. The proce
 | `LOG_LEVEL` | No | Example `info` |
 | `NODE_ENV` | No | |
 | `SKIP_DB_MIGRATE` | No | `true` skips migrate on `npm start` |
+| `SUBSCRIPTION_RECONCILE_INTERVAL_MS` | No | How often the meal-plan reconcile pass runs. Default 15 minutes. Values below 60000 are ignored |
+| `SUBSCRIPTION_RECONCILE_BATCH_SIZE` | No | How many open packs one pass reads. Default 100. Clamped to 1–500 |
+| `SUBSCRIPTION_RECONCILE_DISABLED` | No | `true` stops the reconcile timer. `NODE_ENV=test` also stops it |
 
 Force-update numbers are admin settings in the database, not env vars. See [DATABASE_REFERENCE.md](DATABASE_REFERENCE.md).
 

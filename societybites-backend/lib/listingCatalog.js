@@ -50,13 +50,13 @@ function catalogListWhere({ catalogType, sellerId, userId }) {
   if (requested === "PREORDER") {
     return { ...base, catalogType: "PREORDER" };
   }
-  return base;
+  return { ...base, catalogType: { in: ["REGULAR", "PREORDER"] } };
 }
 
 function isRegularMarketplaceListing(listing) {
   return Boolean(
     listing &&
-      listing.catalogType !== "PREORDER" &&
+      (listing.catalogType || "REGULAR") === "REGULAR" &&
       !listing.campaignId
   );
 }

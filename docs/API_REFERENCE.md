@@ -45,7 +45,7 @@ File: `routes/auth.js`. The `/auth` router allows 20 requests per minute per IP.
 | POST | `/auth/me/profile-photo` | User | Image upload |
 | POST | `/auth/me/seller-terms` | User | Accept terms and enable selling |
 | GET | `/auth/me/selling-reach-change-preview` | User | Preview of a reach decrease |
-| PATCH | `/auth/me/profile` | User | Profile, UPI, reach, fulfilment, kitchen hours, storefront fields. Server validates seller settings |
+| PATCH | `/auth/me/profile` | User | Profile, UPI, reach, fulfilment, kitchen hours, storefront fields, and seller `planPayTiming` (`ADVANCE_ONLY` or `ALLOW_PAY_AFTER`). Server validates seller settings. Buyers cannot change `planPayTiming`. The user JSON includes it |
 | DELETE | `/auth/me` | User | Account deletion |
 
 Buyer places, file `routes/buyerAddresses.js`, mounted at `/auth/me/addresses` and still behind `requireUser`:
@@ -109,6 +109,46 @@ File: `routes/listings.js`.
 
 `PUT /listings/catalog-order` is declared before `/:id` routes that would otherwise swallow it. Keep that order if you add routes.
 
+`GET /listings?catalogType=all` with the caller's own `sellerId` returns `REGULAR` and `PREORDER` only. A meal-plan carrier is not in that list. `POST`, `PUT`, `PATCH`, and `DELETE` on a carrier id return 400 `{ error: "Edit meal plans from Meal plans.", code: "PLAN_CARRIER" }`. `POST /listings` still rejects `catalogType: "PLAN"`.
+
+## Meal plans
+
+File: `routes/mealPlans.js`. Mounted at `/meal-plans`. Every route uses `requireUser`. Seller, buyer, and society come from the JWT. The carrier `listingId` is not in the plan JSON. `sellerKitchenName` is the seller's name, the same label listing JSON uses.
+
+| Method | Path | Auth | Behavior |
+|---|---|---|---|
+| GET | `/meal-plans/mine` | User | `{ canCreate, canCreateReason, planPayTiming, plans }`. `canCreate` is true for a seller or super admin when the kill switch allows that phone. Each plan includes `activeSubscribers` and `pendingSubscribers` |
+| GET | `/meal-plans` | User | Open plans in the caller's society, including the caller's own. Optional `sellerId`. Empty array when the switch is off, the seller is outside the allowlist, or nothing matches. Subscribing to your own plan is still 403 |
+| GET | `/meal-plans/:id` | User | One plan for a buyer in that plan's society, or for the plan's seller. Otherwise 404 |
+| POST | `/meal-plans` | Seller with society and UPI | Creates a draft, or `open` when `publish` is true. Offered lengths are a non-empty subset of 3, 7, and 10. `dayMenu` names each selected cook day. Opening requires every selected day to have a name of 2 to 40 characters. 403 `SUBSCRIPTIONS_OFF` when the switch blocks the seller. 201 returns the plan |
+| PATCH | `/meal-plans/:id` | Plan seller | Edits terms for future packs. Syncs carrier name, description, image, food type, pickup text, and price. Does not change carrier `status` or `catalogType`. Status is not accepted here |
+| PATCH | `/meal-plans/:id/status` | Plan seller | Body `{ status }` of `draft`, `open`, `paused`, or `closed`. Opening checks the kill switch. `closed` cannot reopen |
+| POST | `/meal-plans/:id/quote` | Same-society buyer | Body `{ cadence, durationDays, startDate }`. Returns `{ mealsTotal, totalAmount, mealValue, dropDates, menu, firstCutoffAt, endDate, canPayAfter }`. `menu` is `{ date, weekday, label }` for the dates in that pack. No write |
+| POST | `/meal-plans/:id/subscribe` | Same-society buyer | Body adds `payTiming` of `ADVANCE` or `PAY_AFTER`. 201 returns the pack, including `billOrderId`. `ADVANCE` is `pending_payment`. `PAY_AFTER` is `active` with an unpaid bill, and only when the seller allows it, the buyer has a paid ended pack with that seller, and no unpaid pack bill. Otherwise 400 `PAY_AFTER_NOT_ALLOWED`. A second open pack on the same plan is 409 `ALREADY_SUBSCRIBED` |
+
+`POST /meal-plans/:id/quote` returns `menu` only for the dates in that pack. There is no route to swap or shuffle dish names. Buyer swap is version 2 and is not built.
+
+File: `routes/subscriptions.js`, mounted at `/subscriptions`, and `routes/sellerSubscriptions.js`, mounted at `/seller/subscriptions`. Identity comes from the JWT.
+
+| Method | Path | Who | Behavior |
+|---|---|---|---|
+| POST | `/meal-plans/:id/holiday` | Plan seller | Body `{ fromDate, toDate }`. Skips scheduled meals in that range and adds replacements at the end. Up to 30 days. A start in the past is rejected |
+| GET | `/subscriptions/mine` | Buyer | The caller's packs, newest first. Each row is reconciled before it is returned |
+| GET | `/subscriptions/:id` | Buyer or seller of that pack | Pack fields, `sellerName`, `canSkipTomorrow`, bill summary, and every drop. A scheduled drop has `classification` `FREE`, `LATE`, or `LOCKED`. Other drops are `NONE`. `canUndo` is true only for a free skip that still has its replacement meal |
+| GET | `/subscriptions/:id/statement` | Buyer or seller of that pack | Read-only pack statement |
+| POST | `/subscriptions/:id/skip` | Buyer | Body `{ dropDate, confirmLate? }`. A late skip without `confirmLate: true` returns 409 `LATE_SKIP_NEEDS_CONFIRM` |
+| POST | `/subscriptions/:id/pause` | Buyer | Body `{ fromDate, toDate, confirmLate? }`. Same late-skip confirm. Up to 60 days |
+| POST | `/subscriptions/:id/unskip` | Buyer | Body `{ dropDate }`. Undoes a free skip that still has its replacement |
+| POST | `/subscriptions/:id/cancel` | Buyer | Ends the pack. The bill is adjusted in the same flow |
+| POST | `/subscriptions/:id/drops/:dropId/delivered` | Seller | Marks that meal delivered |
+| POST | `/subscriptions/:id/drops/:dropId/missed` | Seller | Marks that meal missed and adds a replacement |
+| GET | `/seller/subscriptions/board` | Seller | Optional `date` as `YYYY-MM-DD`. Today in IST when omitted. Plans to cook, tomorrow's count, and payments to confirm |
+| GET | `/seller/subscriptions` | Seller | Optional `planId` and `status` |
+| POST | `/seller/subscriptions/deliver-today` | Seller | Marks today's scheduled meals delivered. The date is the server's today |
+| POST | `/seller/subscriptions/:id/cancel` | Seller | Cancels that buyer's pack |
+
+The reconcile timer starts from `index.js` after listen. It does not start when `NODE_ENV` is `test` or `SUBSCRIPTION_RECONCILE_DISABLED` is `true`. The day-to-day routes were not exercised by a finished `subscription-journeys` run. Steps 1 to 7, 13, and 15 of that journey passed earlier on UAT.
+
 ## Pre-order campaigns
 
 File: `routes/preorderCampaigns.js`. All listed routes use `requireUser`. Seller ownership is checked in the handlers.
@@ -131,9 +171,9 @@ File: `routes/orders.js`. All listed routes use `requireUser`. Buyer and seller 
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/orders` | Orders for the signed-in buyer or seller. Optional `deliveryProvider` and `delivery`. Buyer sees drop OTP only; seller sees pickup OTP and fare |
-| GET | `/orders/seller/stats` | |
-| GET | `/orders/seller/insights` | |
+| GET | `/orders` | Orders for the signed-in buyer or seller. `subscription_pack` bills are omitted from the buyer list, the unscoped seller list, and seller kitchen scopes. `GET /orders/:id` still returns the bill. Optional `deliveryProvider` and `delivery`. Buyer sees drop OTP only; seller sees pickup OTP and fare |
+| GET | `/orders/seller/stats` | Revenue, order totals, and status counts exclude `type = subscription_pack`. Listing counts exclude `catalogType = PLAN`. `pendingPaymentConfirmations` still counts every `buyer_marked_paid` order, including a future pack bill |
+| GET | `/orders/seller/insights` | Dish `summary`, `statusBreakdown`, `dailyTrend`, `topItems`, and `recentOrders` omit `subscription_pack`. `mealPlans` is pack cash confirmed in the range, meals delivered in the range, current outstanding pay-after, current refund due, active packs, and up to five plans |
 | GET | `/orders/seller/reconciliation/summary` | |
 | GET | `/orders/seller/reconciliation/orders` | |
 | POST | `/orders/seller/reconciliation/orders/:orderId/payment-reminder` | Seller reminder. Cooldown stored on the order |
@@ -142,7 +182,7 @@ File: `routes/orders.js`. All listed routes use `requireUser`. Buyer and seller 
 | POST | `/orders/:id/buyer-contact` | |
 | POST | `/orders/:id/seller-contact` | |
 | GET | `/orders/:id` | |
-| POST | `/orders` | Creates the order. Optional header `Idempotency-Key`. Optional coupon. 409 when stock is insufficient, with `availableQuantity`. Eligible partner-delivery UPI orders may include a Prorouting estimate in `deliveryCharge` / `total`; otherwise those fields match today’s path |
+| POST | `/orders` | Creates the order. Optional header `Idempotency-Key`. Optional coupon. 409 when stock is insufficient, with `availableQuantity`. A `PLAN` carrier returns 400 `PLAN_NOT_ORDERABLE` before kitchen and FSSAI checks. Eligible partner-delivery UPI orders may include a Prorouting estimate in `deliveryCharge` / `total`; otherwise those fields match today’s path |
 | PATCH | `/orders/:id/status` | Body `{ status, reason fields, deliveryCharge when marking ready }`. Partner-delivery orders skip the charge field. Partner `completed` is blocked while the rider is in flight; `Order-delivered` auto-completes. Status patch may include `delivery`. See transitions in [ARCHITECTURE.md](ARCHITECTURE.md) |
 | POST | `/orders/:id/reject` | Seller decline with a required reason |
 | PATCH | `/orders/:id/ready-time` | Informational ready-by estimate |
@@ -163,7 +203,7 @@ File: `routes/payments.js`. All use `requireUser`.
 | PUT | `/payments/payout-profile` | Seller | PAN and UPI or bank |
 | POST | `/payments/:orderId/checkout` | Buyer | Starts direct UPI or Cashfree. Order must already be `accepted`, `preparing`, or `ready`. Optional `returnOrigin` |
 | POST | `/payments/:orderId/mark-paid` | Buyer | Direct UPI. Sets `buyer_marked_paid`. Optional `upiTransactionRef`. Rejected for Cashfree orders |
-| POST | `/payments/:orderId/confirm` | Seller | Confirms UPI. Sets `seller_confirmed` |
+| POST | `/payments/:orderId/confirm` | Seller | Confirms UPI. Sets `seller_confirmed`. A `subscription_pack` bill that is still `accepted` becomes `completed` in that same write, then an advance pack is activated. The response is that updated bill |
 | POST | `/payments/:orderId/confirm-cash` | Seller | Sets `paid`. Does not auto-complete |
 | POST | `/payments/:orderId/confirm-delivery-cash` | Seller | Outside UPI plus cash delivery. Can set `completed` |
 | GET | `/payments/:orderId` | Buyer or seller | Payment view |
@@ -180,7 +220,7 @@ Webhook, file `routes/paymentWebhooks.js`:
 |---|---|---|---|---|
 | GET | `/reviews/seller/me` | User | `reviews.js` | Optional `kitchenSellerId` for a view-only owner |
 | GET | `/reviews/listing/:listingId` | Public | `reviews.js` | Hidden reviews omitted |
-| POST | `/reviews` | User | `reviews.js` | `orderId`, `listingId`, and `rating` required |
+| POST | `/reviews` | User | `reviews.js` | `orderId`, `listingId`, and `rating` required. A `subscription_pack` order returns 400 "Meal plan packs cannot be reviewed yet." |
 | POST | `/media/upload` | User | `media.js` | Image upload |
 | POST | `/devices/register` | User | `devices.js` | FCM token |
 | DELETE | `/devices` | User | `devices.js` | Remove token |
@@ -253,7 +293,7 @@ File: `routes/admin.js`. Prefix `/admin`. Portal user required. Non-GET requires
 | POST | `/admin/societies` | |
 | PATCH | `/admin/societies/:id` | |
 | POST | `/admin/societies/:id/regenerate-code` | |
-| GET | `/admin/listings` | |
+| GET | `/admin/listings` | Hides `catalogType = PLAN` unless `catalogType` is `PLAN`, `REGULAR`, or `PREORDER` |
 | PATCH | `/admin/listings/:id` | |
 | GET | `/admin/orders` | |
 | GET | `/admin/orders/:id` | |
@@ -263,8 +303,8 @@ File: `routes/admin.js`. Prefix `/admin`. Portal user required. Non-GET requires
 | GET | `/admin/audit-log` | |
 | GET | `/admin/search` | |
 | GET | `/admin/payment-splits` | Cashfree split view |
-| GET | `/admin/settings` | Includes fee, WhatsApp, payment provider, FSSAI requirement, `deliveryProvider`, `deliveryAllowlist`. optional `?cityKey=` adds `platformFeeGlobal`, `platformFee` (effective), `cityPlatformFeeOverride`, `usesGlobalPlatformFee`, and `cityPlatformFeeOverrides` |
-| PATCH | `/admin/settings` | Super admin. Same settings plus `deliveryProvider` (`seller` \| `prorouting`) and `deliveryAllowlist` (phone array). `?cityKey=` plus `platformFee` writes `city_platform_fees` for that city. No `cityKey` still writes global `platform_fee`. Body `useGlobalPlatformFee: true` with `cityKey` deletes that city's override |
+| GET | `/admin/settings` | Includes fee, WhatsApp, payment provider, FSSAI requirement, `deliveryProvider`, `deliveryAllowlist`, `subscriptionsMode`, `subscriptionsAllowlist`, and `subscriptionsAllowlistCount`. optional `?cityKey=` adds `platformFeeGlobal`, `platformFee` (effective), `cityPlatformFeeOverride`, `usesGlobalPlatformFee`, and `cityPlatformFeeOverrides` |
+| PATCH | `/admin/settings` | Super admin. Same settings plus `deliveryProvider` (`seller` \| `prorouting`), `deliveryAllowlist` (phone array), `subscriptionsMode` (`off` \| `allowlist` \| `on`), and `subscriptionsAllowlist` (seller phone array). Invalid meal-plan values are 400. The audit log row is `UPDATE_ADMIN_SETTINGS` with the fields that changed. `?cityKey=` plus `platformFee` writes `city_platform_fees` for that city. No `cityKey` still writes global `platform_fee`. Body `useGlobalPlatformFee: true` with `cityKey` deletes that city's override |
 | POST | `/webhooks/prorouting/:token` | Prorouting callbacks. Token must match `PROROUTING_WEBHOOK_TOKEN`. Always 200 after auth. `Order-delivered` completes the SocietyEats order (`completed`) when payment rules pass |
 | GET | `/admin/city-reach-configs` | |
 | PUT | `/admin/city-reach-configs/:cityKey` | |

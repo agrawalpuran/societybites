@@ -21,6 +21,8 @@ const {
   assertCanCompleteOrder,
 } = require("../lib/delayedDeliveryCharge");
 const { CASHFREE } = require("../lib/payments/providers");
+const logger = require("../lib/logger");
+const { onSubscriptionBillPaid } = require("../lib/subscriptions/subscriptionService");
 const {
   beginCheckout,
   savePayoutProfile,
@@ -188,9 +190,20 @@ router.post(
         paymentStatus: "seller_confirmed",
         sellerConfirmedPaidAt: new Date(),
         ...readyPatch,
+        ...(order.type === "subscription_pack" && order.status === "accepted"
+          ? { status: "completed", completedAt: new Date() }
+          : {}),
       },
       include: orderInclude,
     });
+
+    if (updated.type === "subscription_pack") {
+      try {
+        await onSubscriptionBillPaid(prisma, updated);
+      } catch (err) {
+        logger.error("subscription", err.message || String(err));
+      }
+    }
 
     console.log(`[PAYMENT] Confirmed for ${order.orderNumber} by seller ${req.user.phone}`);
 

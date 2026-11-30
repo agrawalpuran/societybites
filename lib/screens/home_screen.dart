@@ -13,6 +13,7 @@ import '../widgets/app_header.dart';
 import '../widgets/made_to_order_hint.dart';
 import '../widgets/recurring_availability_hint.dart';
 import '../models/data.dart';
+import '../models/meal_plan.dart';
 import '../models/kitchen_hours.dart';
 import '../models/guest_kitchen.dart';
 import '../models/food_type.dart';
@@ -26,6 +27,8 @@ import '../widgets/pull_refresh_gate.dart';
 import '../widgets/preorder_widgets.dart';
 import 'buyer_preorder_detail_screen.dart';
 import 'buyer_preorders_screen.dart';
+import 'meal_plan_detail_screen.dart';
+import 'meal_plans_screen.dart';
 import 'food_detail_screen.dart';
 import 'explore_nearby_screen.dart';
 import 'seller_list_screen.dart';
@@ -110,6 +113,7 @@ class HomeScreenState extends State<HomeScreen> {
 
   List<FoodItem> _listings = [];
   List<PreOrderCampaign> _preOrderCampaigns = [];
+  List<MealPlan> _mealPlans = [];
   String? _viewerUserId;
   bool _preOrdersLoading = true;
   bool _isLoading = true;
@@ -162,6 +166,7 @@ class HomeScreenState extends State<HomeScreen> {
     _diskRestore = _restoreHomeFeedFromDisk();
     unawaited(_loadListings());
     _loadPreOrders();
+    unawaited(_loadMealPlans());
     unawaited(_loadFestivalBanner());
     FestivalBannerPreview.instance.addListener(_onFestivalPreviewChanged);
   }
@@ -275,14 +280,29 @@ class HomeScreenState extends State<HomeScreen> {
   void refresh() {
     _loadListings();
     _loadPreOrders();
+    unawaited(_loadMealPlans());
   }
 
   Future<void> _refreshHome() async {
     await Future.wait([
       _loadListings(),
       _loadPreOrders(),
+      _loadMealPlans(),
       _loadFestivalBanner(),
     ]);
+  }
+
+  Future<void> _loadMealPlans() async {
+    try {
+      final raw = await ApiService.getMealPlans();
+      if (!mounted) return;
+      setState(() {
+        _mealPlans = raw.map(MealPlan.fromJson).where((plan) => plan.id.isNotEmpty).toList();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _mealPlans = []);
+    }
   }
 
   Future<void> _loadPreOrders() async {
@@ -1149,6 +1169,26 @@ class HomeScreenState extends State<HomeScreen> {
       inSocietyPreorders: _webCampaignsFor(HomeListingReach.inSociety),
       nearbyPreorders: _webCampaignsFor(HomeListingReach.beyondSociety),
       extendedPreorders: const [],
+      mealPlans: _mealPlans,
+      onOpenMealPlan: (plan) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MealPlanDetailScreen(
+              planId: plan.id,
+              initialPlan: plan,
+            ),
+          ),
+        );
+      },
+      onSeeMealPlans: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MealPlansScreen(initialPlans: _mealPlans),
+          ),
+        ).then((_) => _loadMealPlans());
+      },
       preordersLoading: _preOrdersLoading,
       viewerUserId: _viewerUserId,
       expandedReach: _expandedReach,
@@ -1491,6 +1531,119 @@ class HomeScreenState extends State<HomeScreen> {
       buyerSocietyId: _buyerSocietyId,
       viewerUserId: _viewerUserId,
       nearbyRadiusKm: _cityReach.nearbyRadiusKm,
+    );
+  }
+
+  Widget _buildMealPlansSection() {
+    if (_mealPlans.isEmpty) return const SizedBox.shrink();
+    final preview = _mealPlans.take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 8, 10),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Meal plans',
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: preorderText,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => MealPlansScreen(initialPlans: _mealPlans),
+                    ),
+                  ).then((_) => _loadMealPlans());
+                },
+                child: const Text(
+                  'See all →',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF0E5A47),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: HomePreOrderCampaignCard.cardHeight,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: preview.length,
+            separatorBuilder: (context, index) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final plan = preview[index];
+              return SizedBox(
+                width: HomePreOrderCampaignCard.cardWidth,
+                height: HomePreOrderCampaignCard.cardHeight,
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => MealPlanDetailScreen(
+                            planId: plan.id,
+                            initialPlan: plan,
+                          ),
+                        ),
+                      );
+                    },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        PreOrderCoverImage(
+                          imageUrl: plan.imageUrl,
+                          height: HomePreOrderCampaignCard.coverHeight,
+                          borderRadius: 0,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+                          child: Text(
+                            plan.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: preorderText,
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 2, 10, 0),
+                          child: Text(
+                            '${formatMoney(plan.pricePerMeal)} / meal',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: preorderGreen,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -1857,8 +2010,10 @@ class HomeScreenState extends State<HomeScreen> {
         ),
       ),
       SliverToBoxAdapter(child: _buildSpecialsSection()),
-      if (_showPreorderSections)
+      if (_showPreorderSections) ...[
         SliverToBoxAdapter(child: _buildPreOrdersSection()),
+        SliverToBoxAdapter(child: _buildMealPlansSection()),
+      ],
       SliverToBoxAdapter(
         child: _buildSellerReachCarousel(
           key: const Key('home-sellers-beyond'),

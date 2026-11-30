@@ -29,6 +29,12 @@ No production password or token was copied into this knowledge base.
 | Firestore package is unused | `cloud_firestore` in `pubspec.yaml`, no `lib/` usage | Dependency debt |
 | `docs/04_BUSINESS_RULES.md` still says pickup only and one society forever | File text versus `User.fulfilmentMode` and `BuyerAddress` | Documentation drift. The code is the rule |
 | 2Factor checkpoint doc contradicts the client default | `docs/2FACTOR_AUTH_CHECKPOINT.md` versus `auth_config.dart` | Documentation drift |
+| Seller dish stats omit pack bills, and reconciliation still includes them | `GET /orders/seller/stats` excludes `subscription_pack` from revenue, order totals, and status counts. `pendingPaymentConfirmations` does not. `lib/sellerPaymentReconciliation.js` still selects pack bills by `createdAt`. Insights dish `summary.sales` also excludes packs | By design. Pack cash is `mealPlans` on `GET /orders/seller/insights`. Do not filter packs out of reconciliation |
+| Meal-plan day-to-day journey was not verified | `subscription-journeys` was killed at 2 minutes before subscribe. The runner printed `PASS` with no success line | Do not treat that `PASS` as a finished run |
+| Admin suspend does not check an open meal pack | No guard on the suspend path. Section 9.8 of the meal-plan design | Not fixed in v1. Running packs of a suspended seller stay open until someone cancels them |
+| Closing a meal plan does not end running packs | Plan status `closed` leaves `pending_payment` and `active` packs in place | By design. A kitchen move stays blocked until each open pack ends or is cancelled |
+| No "plan ending soon" reminder | Reconcile notifies end, pay-after ended, and stale unpaid cancel. It does not warn that the last meal is soon | Not in v1 |
+| Meal-plan reconcile can run on every API process | `subscriptionReconcileJob.js` uses `setInterval` in the API process. It is not leader-elected | Safe because a pass is idempotent. Duplicate work if the API is scaled out |
 
 ## Integration limits
 
@@ -60,3 +66,5 @@ No production password or token was copied into this knowledge base.
 ## Not listed as bugs
 
 Features that are merely unfinished are in [PROJECT_STATUS.md](PROJECT_STATUS.md), not here. An unused future idea is not a defect.
+
+Buyer place switch, kitchen-move request and approval, and account deletion now refuse an open meal pack with 409 `OPEN_SUBSCRIPTIONS`. Pause does not unblock. An unpaid ended pack also blocks account deletion with `UNPAID_PACK_BILL`. Approving a kitchen move moves `MealPlan.societyId`. Deleting a seller closes draft, open, and paused plans. Buyer swap of two dishes inside one pack is version 2 and is not built.

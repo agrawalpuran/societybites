@@ -8,6 +8,18 @@ class AdminCityScopeController extends ChangeNotifier {
   String? selectedCityKey;
   List<ServingCity> activeCities = const [];
   bool loading = false;
+  bool _disposed = false;
+
+  void _notify() {
+    if (_disposed) return;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   String? get selectedDisplayName {
     if (selectedCityKey == null) return null;
@@ -27,7 +39,7 @@ class AdminCityScopeController extends ChangeNotifier {
 
   Future<void> reloadActiveCities() async {
     loading = true;
-    notifyListeners();
+    _notify();
     try {
       final data = await ApiService.getAdminDashboardCities();
       final rawActive = data['activeCities'];
@@ -54,7 +66,7 @@ class AdminCityScopeController extends ChangeNotifier {
       }
     } finally {
       loading = false;
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -62,7 +74,7 @@ class AdminCityScopeController extends ChangeNotifier {
     if (selectedCityKey == cityKey) return;
     selectedCityKey = cityKey;
     await SessionService.saveAdminCityScope(cityKey);
-    notifyListeners();
+    _notify();
   }
 }
 

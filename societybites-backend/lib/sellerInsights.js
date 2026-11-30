@@ -1,3 +1,5 @@
+const { buildPackStatement } = require("./subscriptions/ledger");
+
 const IST = "Asia/Kolkata";
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const QUALIFYING_SALES_STATUS = "completed";
@@ -131,8 +133,128 @@ function sellerAmount(order, sellerId) {
   );
 }
 
-function computeInsights({ orders, sellerId, range, lifetimeOrderCount = 0 }) {
-  const list = Array.isArray(orders) ? orders : [];
+function emptyMealPlans() {
+  return {
+    packSalesPaid: 0,
+    packsPaidCount: 0,
+    mealsDeliveredCount: 0,
+    mealsDeliveredValue: 0,
+    outstandingPayAfterAmount: 0,
+    outstandingPayAfterCount: 0,
+    refundDueAmount: 0,
+    refundDueCount: 0,
+    activePacks: 0,
+    topPlans: [],
+  };
+}
+
+function planBucket(byPlan, planId, planName) {
+  const id = planId || "";
+  if (!byPlan.has(id)) {
+    byPlan.set(id, {
+      planId: id,
+      name: planName || "Meal plan",
+      packsPaid: 0,
+      packSalesPaid: 0,
+      mealsDelivered: 0,
+    });
+  }
+  return byPlan.get(id);
+}
+
+function computeMealPlanInsights({
+  paidBills = [],
+  deliveredDrops = [],
+  outstandingBills = [],
+  cancelledPacks = [],
+  activePacks = 0,
+  now = new Date(),
+} = {}) {
+  const byPlan = new Map();
+  let packSalesPaid = 0;
+  for (const bill of paidBills) {
+    const total = roundMoney(bill.total);
+    packSalesPaid += total;
+    const bucket = planBucket(byPlan, bill.planId, bill.planName);
+    bucket.packsPaid += 1;
+    bucket.packSalesPaid = roundMoney(bucket.packSalesPaid + total);
+  }
+
+  let mealsDeliveredValue = 0;
+  for (const drop of deliveredDrops) {
+    const value = roundMoney(drop.pricePerMeal);
+    mealsDeliveredValue += value;
+    const bucket = planBucket(byPlan, drop.planId, drop.planName);
+    bucket.mealsDelivered += 1;
+  }
+
+  let outstandingPayAfterAmount = 0;
+  for (const bill of outstandingBills) {
+    outstandingPayAfterAmount += Number(bill.total) || 0;
+  }
+
+  let refundDueAmount = 0;
+  let refundDueCount = 0;
+  for (const pack of cancelledPacks) {
+    const statement = buildPackStatement({
+      subscription: pack.subscription || pack,
+      drops: pack.drops || [],
+      bill: pack.bill || pack.billOrder || null,
+      now,
+    });
+    if (statement.refundDue > 0) {
+      refundDueAmount += statement.refundDue;
+      refundDueCount += 1;
+    }
+  }
+
+  const topPlans = [...byPlan.values()]
+    .filter((row) => row.packSalesPaid > 0 || row.mealsDelivered > 0)
+    .sort(
+      (a, b) =>
+        b.packSalesPaid - a.packSalesPaid ||
+        b.mealsDelivered - a.mealsDelivered ||
+        String(a.name).localeCompare(String(b.name))
+    )
+    .slice(0, 5)
+    .map((row) => ({
+      planId: row.planId,
+      name: row.name,
+      packsPaid: row.packsPaid,
+      packSalesPaid: roundMoney(row.packSalesPaid),
+      mealsDelivered: row.mealsDelivered,
+    }));
+
+  return {
+    packSalesPaid: roundMoney(packSalesPaid),
+    packsPaidCount: paidBills.length,
+    mealsDeliveredCount: deliveredDrops.length,
+    mealsDeliveredValue: roundMoney(mealsDeliveredValue),
+    outstandingPayAfterAmount: roundMoney(outstandingPayAfterAmount),
+    outstandingPayAfterCount: outstandingBills.length,
+    refundDueAmount: roundMoney(refundDueAmount),
+    refundDueCount,
+    activePacks: Number(activePacks) || 0,
+    topPlans,
+  };
+}
+
+function planNameFrom(subscription) {
+  const listing = subscription && subscription.plan && subscription.plan.listing;
+  const name = listing && String(listing.name || "").trim();
+  return name || "Meal plan";
+}
+
+function computeInsights({
+  orders,
+  sellerId,
+  range,
+  lifetimeOrderCount = 0,
+  mealPlans,
+} = {}) {
+  const list = (Array.isArray(orders) ? orders : []).filter(
+    (order) => order.type !== "subscription_pack"
+  );
   const days = eachYmdInclusive(range.fromYmd, range.toYmd);
   const dailyMap = {};
   for (const date of days) {
@@ -221,6 +343,7 @@ function computeInsights({ orders, sellerId, range, lifetimeOrderCount = 0 }) {
     })),
     topItems,
     recentOrders,
+    mealPlans: mealPlans || emptyMealPlans(),
     empty:
       lifetimeOrderCount === 0
         ? "none"
@@ -236,10 +359,26 @@ async function loadSellerInsights(prisma, { sellerId, preset, from, to, now } = 
     items: { some: { listing: { sellerId } } },
   };
 
-  const [orders, lifetimeOrderCount] = await Promise.all([
+  const sellerPack = { subscription: { is: { sellerId } } };
+  const planSelect = {
+    planId: true,
+    pricePerMeal: true,
+    plan: { select: { listing: { select: { name: true } } } },
+  };
+
+  const [
+    orders,
+    lifetimeOrderCount,
+    paidBills,
+    deliveredDrops,
+    outstandingSubs,
+    cancelledPacks,
+    activePacks,
+  ] = await Promise.all([
     prisma.order.findMany({
       where: {
         ...sellerFilter,
+        type: { not: "subscription_pack" },
         createdAt: { gte: range.from, lte: range.to },
       },
       include: {
@@ -253,9 +392,79 @@ async function loadSellerInsights(prisma, { sellerId, preset, from, to, now } = 
       orderBy: { createdAt: "desc" },
     }),
     prisma.order.count({ where: sellerFilter }),
+    prisma.order.findMany({
+      where: {
+        type: "subscription_pack",
+        paymentStatus: "seller_confirmed",
+        sellerConfirmedPaidAt: { gte: range.from, lte: range.to },
+        ...sellerPack,
+      },
+      select: {
+        total: true,
+        subscription: { select: planSelect },
+      },
+    }),
+    prisma.subscriptionDrop.findMany({
+      where: {
+        status: "delivered",
+        deliveredAt: { gte: range.from, lte: range.to },
+        subscription: { sellerId },
+      },
+      select: { subscription: { select: planSelect } },
+    }),
+    prisma.subscription.findMany({
+      where: {
+        sellerId,
+        payTiming: "PAY_AFTER",
+        status: { in: ["active", "ended"] },
+        billOrder: {
+          is: {
+            status: { not: "cancelled" },
+            paymentStatus: { not: "seller_confirmed" },
+          },
+        },
+      },
+      select: { billOrder: { select: { total: true } } },
+    }),
+    prisma.subscription.findMany({
+      where: {
+        sellerId,
+        status: "cancelled",
+        billOrder: {
+          is: {
+            paymentStatus: { in: ["seller_confirmed", "buyer_marked_paid"] },
+          },
+        },
+      },
+      include: { drops: true, billOrder: true },
+    }),
+    prisma.subscription.count({ where: { sellerId, status: "active" } }),
   ]);
 
-  return computeInsights({ orders, sellerId, range, lifetimeOrderCount });
+  const mealPlans = computeMealPlanInsights({
+    paidBills: paidBills.map((bill) => ({
+      total: bill.total,
+      planId: bill.subscription && bill.subscription.planId,
+      planName: planNameFrom(bill.subscription),
+    })),
+    deliveredDrops: deliveredDrops.map((drop) => ({
+      pricePerMeal: drop.subscription && drop.subscription.pricePerMeal,
+      planId: drop.subscription && drop.subscription.planId,
+      planName: planNameFrom(drop.subscription),
+    })),
+    outstandingBills: outstandingSubs.map((row) => ({
+      total: row.billOrder && row.billOrder.total,
+    })),
+    cancelledPacks: cancelledPacks.map((subscription) => ({
+      subscription,
+      drops: subscription.drops,
+      bill: subscription.billOrder,
+    })),
+    activePacks,
+    now,
+  });
+
+  return computeInsights({ orders, sellerId, range, lifetimeOrderCount, mealPlans });
 }
 
 module.exports = {
@@ -268,5 +477,6 @@ module.exports = {
   endOfIstDay,
   resolveDateRange,
   computeInsights,
+  computeMealPlanInsights,
   loadSellerInsights,
 };

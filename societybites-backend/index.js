@@ -11,6 +11,9 @@ const { rateLimit } = require("./middleware/rateLimit");
 const authRoutes = require("./routes/auth");
 const societyRoutes = require("./routes/societies");
 const listingRoutes = require("./routes/listings");
+const mealPlanRoutes = require("./routes/mealPlans");
+const subscriptionRoutes = require("./routes/subscriptions");
+const sellerSubscriptionRoutes = require("./routes/sellerSubscriptions");
 const orderRoutes = require("./routes/orders");
 const paymentRoutes = require("./routes/payments");
 const reviewRoutes = require("./routes/reviews");
@@ -118,6 +121,9 @@ app.get("/", (_req, res) => {
 app.use("/auth", rateLimit({ windowMs: 60000, max: 20 }), authRoutes);
 app.use("/societies", societyRoutes);
 app.use("/listings", listingRoutes);
+app.use("/meal-plans", mealPlanRoutes);
+app.use("/subscriptions", subscriptionRoutes);
+app.use("/seller/subscriptions", sellerSubscriptionRoutes);
 app.use("/preorder-campaigns", preorderCampaignRoutes);
 app.use("/orders", orderRoutes);
 app.use("/payments", paymentRoutes);
@@ -163,13 +169,17 @@ app.use((err, _req, res, _next) => {
   if (
     typeof err.code === "string" &&
     err.code.length > 0 &&
-    !err.code.startsWith("P")
+    !/^P\d/.test(err.code)
   ) {
     payload.code = err.code;
   }
   if (err.availableQuantity !== undefined) {
     payload.availableQuantity = err.availableQuantity;
   }
+  if (err.dropDate) payload.dropDate = err.dropDate;
+  if (err.cutoffAt) payload.cutoffAt = err.cutoffAt;
+  if (Array.isArray(err.lateDates)) payload.lateDates = err.lateDates;
+  if (Array.isArray(err.freeDates)) payload.freeDates = err.freeDates;
   res.status(statusCode).json(payload);
 });
 
@@ -179,6 +189,8 @@ const server = app.listen(PORT, () => {
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;
   logger.info("server", `Server running on port ${PORT}`);
+  const { startSubscriptionReconcileJob } = require("./lib/subscriptions/subscriptionReconcileJob");
+  startSubscriptionReconcileJob({ prisma, logger });
   logger.info("server", `Serving uploads from ${UPLOADS_DIR}`);
   logger.info(
     "server",

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/data.dart';
 import '../models/legal_documents.dart';
+import '../models/meal_plan.dart';
 import '../screens/help_center_screen.dart';
 import '../models/selling_reach.dart';
 import '../screens/home_listing_filter.dart';
@@ -47,6 +48,9 @@ class WebMarketplaceHome extends StatefulWidget {
     required this.inSocietyPreorders,
     required this.nearbyPreorders,
     required this.extendedPreorders,
+    this.mealPlans = const [],
+    this.onOpenMealPlan,
+    this.onSeeMealPlans,
     required this.preordersLoading,
     required this.viewerUserId,
     required this.expandedReach,
@@ -106,6 +110,9 @@ class WebMarketplaceHome extends StatefulWidget {
   final List<PreOrderCampaign> inSocietyPreorders;
   final List<PreOrderCampaign> nearbyPreorders;
   final List<PreOrderCampaign> extendedPreorders;
+  final List<MealPlan> mealPlans;
+  final ValueChanged<MealPlan>? onOpenMealPlan;
+  final VoidCallback? onSeeMealPlans;
   final bool preordersLoading;
   final String? viewerUserId;
   final HomeListingReach? expandedReach;
@@ -316,6 +323,8 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
               : 'Pre-orders in your society',
           campaigns: widget.inSocietyPreorders,
         ),
+      if (widget.mealPlans.isNotEmpty)
+        _mealPlanSection(),
       if (!kitchen &&
           (widget.nearbySellers.isNotEmpty || widget.nearbyListings.isNotEmpty))
         _reachBlock(
@@ -617,6 +626,92 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _mealPlanSection() {
+    final plans = widget.mealPlans;
+    return Padding(
+      padding: const EdgeInsets.only(top: 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          WebSectionHeader(
+            eyebrow: 'Subscribe',
+            title: 'Meal plans in your society',
+            trailing: widget.onSeeMealPlans == null
+                ? null
+                : TextButton(
+                    onPressed: widget.onSeeMealPlans,
+                    child: const Text(
+                      'See all',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: webGreen,
+                      ),
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 168,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: plans.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final plan = plans[index];
+                return SizedBox(
+                  width: 220,
+                  child: Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: widget.onOpenMealPlan == null
+                          ? null
+                          : () => widget.onOpenMealPlan!(plan),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          PreOrderCoverImage(
+                            imageUrl: plan.imageUrl,
+                            height: 96,
+                            borderRadius: 0,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                            child: Text(
+                              plan.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: webInk,
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+                            child: Text(
+                              '${formatMoney(plan.pricePerMeal)} / meal',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: webGreen,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ],
       ),
     );

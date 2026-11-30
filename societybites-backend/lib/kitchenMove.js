@@ -1,5 +1,6 @@
 const prisma = require("./prisma");
 const { isAnonymizedDeletedUser } = require("./accountDeletion");
+const { assertNoOpenAsSeller } = require("./subscriptions/subscriptionGuards");
 const { resolveOptionalFlat, resolveSociety } = require("./buyerAddresses");
 const { isFssaiSellingRequirementEnabled } = require("./fssaiRequirement");
 const {
@@ -186,6 +187,7 @@ async function getMyKitchenMove(user) {
 
 async function submitKitchenMove(user, body) {
   assertSeller(user);
+  await assertNoOpenAsSeller(prisma, user.id, "move");
   const source = body && typeof body === "object" ? body : {};
   const proofUrl = assertAddressProofUrl(source.addressProofUrl);
   const society = await resolveSociety(source);
@@ -437,6 +439,7 @@ async function approveKitchenMove({ adminUser, id }) {
     if (!current || current.status !== "PENDING") {
       throw httpError(400, "This kitchen move is already finished");
     }
+    await assertNoOpenAsSeller(tx, row.userId, "approve");
     await tx.user.update({
       where: { id: row.userId },
       data: {
@@ -459,6 +462,10 @@ async function approveKitchenMove({ adminUser, id }) {
           { campaign: { status: { in: ["draft", "open"] } } },
         ],
       },
+      data: { societyId: row.toSocietyId },
+    });
+    await tx.mealPlan.updateMany({
+      where: { sellerId: row.userId },
       data: { societyId: row.toSocietyId },
     });
     await tx.preOrderCampaign.updateMany({
@@ -489,7 +496,7 @@ async function approveKitchenMove({ adminUser, id }) {
       },
     });
     return updated;
-  });
+  }, { maxWait: 10000, timeout: 20000 });
   return withFssaiPhoto(serializeMove(saved, requirementEnabled), saved);
 }
 

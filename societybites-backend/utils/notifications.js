@@ -113,9 +113,9 @@ function buildFcmMessage(token, { title, body, data, urgent = false }) {
 /**
  * Send a push to all active tokens for a user.
  * @param {string} userId
- * @param {{ title: string, body: string, notificationType: string, orderId: string, urgent?: boolean }} opts
+ * @param {{ title: string, body: string, notificationType: string, orderId: string, dataType?: string, urgent?: boolean }} opts
  */
-async function sendToUser(userId, { title, body, notificationType, orderId, extra, urgent = false }) {
+async function sendToUser(userId, { title, body, notificationType, orderId, dataType, extra, urgent = false }) {
   if (!userId || !notificationType || !orderId) return;
 
   const tokens = await prisma.deviceToken.findMany({
@@ -130,7 +130,7 @@ async function sendToUser(userId, { title, body, notificationType, orderId, extr
 
   const messaging = getMessaging();
   const data = {
-    type: "order_update",
+    type: dataType || "order_update",
     orderId: String(orderId),
     notificationType: String(notificationType),
     ...(urgent ? { urgent: "1" } : {}),
@@ -399,6 +399,115 @@ async function broadcastMarketing({ title, body }) {
   return { sent, failed, tokenCount: tokens.length };
 }
 
+function planLabel(plan) {
+  if (plan && plan.listing && plan.listing.name) return plan.listing.name;
+  if (plan && plan.name) return plan.name;
+  return "a meal plan";
+}
+
+function notifySubscriptionStarted(sub, plan, buyer) {
+  const buyerName = buyer && buyer.name ? buyer.name : "A buyer";
+  return notifyAsync(() =>
+    sendToUser(sub.sellerId, {
+      title: "New meal plan subscriber",
+      body: `${buyerName} subscribed to ${planLabel(plan)}. Starts ${sub.startDate}.`,
+      notificationType: "subscription_started",
+      orderId: sub.billOrderId,
+      dataType: "subscription_update",
+      extra: { subscriptionId: sub.id, recipientRole: "seller" },
+    })
+  );
+}
+
+function notifySubscriptionActivated(sub, firstMealDate) {
+  return notifyAsync(() =>
+    sendToUser(sub.buyerId, {
+      title: "Meal plan confirmed",
+      body: `Your first meal is on ${firstMealDate}.`,
+      notificationType: "subscription_activated",
+      orderId: sub.billOrderId,
+      dataType: "subscription_update",
+      extra: { subscriptionId: sub.id, recipientRole: "buyer" },
+    })
+  );
+}
+
+function notifySubscriptionEnded(sub, payAfterUnpaid) {
+  const amount = sub.billOrder ? sub.billOrder.total : sub.totalAmount;
+  const body = payAfterUnpaid
+    ? `Please pay ₹${amount}.`
+    : "Buy again any time.";
+  return notifyAsync(() =>
+    sendToUser(sub.buyerId, {
+      title: "Meal plan complete",
+      body,
+      notificationType: "subscription_ended",
+      orderId: sub.billOrderId,
+      dataType: "subscription_update",
+      extra: { subscriptionId: sub.id, recipientRole: "buyer" },
+    })
+  );
+}
+
+function notifyDropsSkipped(sub, count, late) {
+  const buyerName = sub.buyer && sub.buyer.name ? sub.buyer.name : "A buyer";
+  return notifyAsync(() =>
+    sendToUser(sub.sellerId, {
+      title: "Meal skipped",
+      body: `${buyerName} skipped ${count} meal(s). ${late ? "Still counted." : "Count updated."}`,
+      notificationType: "drop_skipped",
+      orderId: sub.billOrderId,
+      dataType: "subscription_update",
+      extra: { subscriptionId: sub.id, recipientRole: "seller" },
+    })
+  );
+}
+
+function notifyDropMissed(sub, dropDate) {
+  return notifyAsync(() =>
+    sendToUser(sub.buyerId, {
+      title: "Meal not delivered",
+      body: `${dropDate} was marked missed. A meal was added at the end of your pack.`,
+      notificationType: "drop_missed",
+      orderId: sub.billOrderId,
+      dataType: "subscription_update",
+      extra: { subscriptionId: sub.id, recipientRole: "buyer" },
+    })
+  );
+}
+
+function notifySellerHoliday(sub, fromDate, toDate) {
+  return notifyAsync(() =>
+    sendToUser(sub.buyerId, {
+      title: "Kitchen break",
+      body: `No meals ${fromDate} to ${toDate}. Your pack end date moved.`,
+      notificationType: "seller_holiday",
+      orderId: sub.billOrderId,
+      dataType: "subscription_update",
+      extra: { subscriptionId: sub.id, recipientRole: "buyer" },
+    })
+  );
+}
+
+function notifySubscriptionCancelled(sub, by, refundDue) {
+  const recipientId = by === "buyer" ? sub.sellerId : sub.buyerId;
+  const who = by === "buyer" ? "The buyer" : "The seller";
+  const settle = refundDue ? " Settle any refund in chat." : "";
+  return notifyAsync(() =>
+    sendToUser(recipientId, {
+      title: "Meal plan cancelled",
+      body: `${who} cancelled this meal plan.${settle}`,
+      notificationType: "subscription_cancelled",
+      orderId: sub.billOrderId,
+      dataType: "subscription_update",
+      extra: {
+        subscriptionId: sub.id,
+        recipientRole: by === "buyer" ? "seller" : "buyer",
+      },
+    })
+  );
+}
+
 module.exports = {
   ANDROID_CHANNEL_ID,
   ANDROID_NEW_ORDER_CHANNEL_ID,
@@ -416,4 +525,11 @@ module.exports = {
   notifyPaymentConfirmed,
   notifyPaymentReminder,
   notifyOrderMessage,
+  notifySubscriptionStarted,
+  notifySubscriptionActivated,
+  notifySubscriptionEnded,
+  notifyDropsSkipped,
+  notifyDropMissed,
+  notifySellerHoliday,
+  notifySubscriptionCancelled,
 };

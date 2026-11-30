@@ -64,6 +64,7 @@ function justEndedWhere(since) {
 
 function sellerOrdersBaseWhere(sellerId, status) {
   return {
+    type: { not: "subscription_pack" },
     items: {
       some: {
         listing: { sellerId },

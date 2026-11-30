@@ -60,6 +60,8 @@ class PaymentScreen extends StatefulWidget {
     this.canLaunchUpi,
     this.pollInterval = const Duration(seconds: 8),
     this.awaitingSellerPause = const Duration(milliseconds: 300),
+    this.packAlreadyActive = false,
+    this.onBackToMealPlan,
   });
 
   /// Pop result after the buyer has marked a UPI payment and seen the
@@ -75,6 +77,8 @@ class PaymentScreen extends StatefulWidget {
   final UpiAvailabilityChecker? canLaunchUpi;
   final Duration pollInterval;
   final Duration awaitingSellerPause;
+  final bool packAlreadyActive;
+  final VoidCallback? onBackToMealPlan;
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -116,6 +120,36 @@ class _PaymentScreenState extends State<PaymentScreen>
 
   bool get _isCashOrder =>
       (_order.paymentMethod ?? 'upi').toLowerCase() == 'cash';
+
+  bool get _isPack => _order.isSubscriptionPack;
+
+  String get _offlinePaidLabel => _isPack
+      ? "I've paid the seller"
+      : (_isCashOrder
+            ? "I've arranged cash payment"
+            : "I've paid / will pay at pickup");
+
+  String get _awaitingBody {
+    if (!_isPack) {
+      return 'The seller will confirm this payment. Taking you back to Orders.';
+    }
+    if (widget.packAlreadyActive) {
+      return 'The seller will confirm this payment.';
+    }
+    return 'The seller will confirm this payment. Your meal plan starts once they confirm.';
+  }
+
+  String get _packMealName {
+    if (_order.items.isEmpty) return 'Meal plan';
+    final name = _order.items.first.food.name.trim();
+    return name.isEmpty ? 'Meal plan' : name;
+  }
+
+  String get _packMealsLine {
+    if (_order.items.isEmpty) return '';
+    final item = _order.items.first;
+    return '${item.quantity} × ${formatRupee(item.unitPrice)}';
+  }
 
   bool get _isAwaitingSeller =>
       _order.paymentStatus == 'buyer_marked_paid' &&
@@ -173,7 +207,9 @@ class _PaymentScreenState extends State<PaymentScreen>
     upiId: _sellerUpiId ?? '',
     payeeName: _sellerName.trim().isEmpty ? 'SocietyEats seller' : _sellerName,
     amount: _order.upiPaymentAmount,
-    transactionNote: 'SocietyEats Order ${_order.orderId}',
+    transactionNote: _isPack
+        ? 'SocietyEats Meal plan ${_order.orderId}'
+        : 'SocietyEats Order ${_order.orderId}',
   );
 
   @override
@@ -611,9 +647,9 @@ class _PaymentScreenState extends State<PaymentScreen>
           icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF101617)),
           onPressed: () => Navigator.pop(context, true),
         ),
-        title: const Text(
-          'Payment',
-          style: TextStyle(
+        title: Text(
+          _isPack ? 'Pay for meal plan' : 'Payment',
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: Color(0xFF101617),
@@ -641,7 +677,7 @@ class _PaymentScreenState extends State<PaymentScreen>
               const SizedBox(height: 16),
               _buildMarkPaidButton(
                 label: "I've Paid via UPI",
-                returnToOrders: true,
+                returnToOrders: !_isPack,
               ),
             ] else ...[
               _buildNoUpiMessage(),
@@ -659,9 +695,7 @@ class _PaymentScreenState extends State<PaymentScreen>
               const SizedBox(height: 16),
               // Cash / offline fallback — still let buyer notify seller.
               _buildMarkPaidButton(
-                label: _isCashOrder
-                    ? "I've arranged cash payment"
-                    : "I've paid / will pay at pickup",
+                label: _offlinePaidLabel,
               ),
             ],
             const SizedBox(height: 30),
@@ -693,10 +727,10 @@ class _PaymentScreenState extends State<PaymentScreen>
                       icon: const Icon(Icons.arrow_back_rounded, color: webInk),
                     ),
                     const SizedBox(width: 4),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Payment',
-                        style: TextStyle(
+                        _isPack ? 'Pay for meal plan' : 'Payment',
+                        style: const TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.w800,
                           color: webInk,
@@ -768,7 +802,7 @@ class _PaymentScreenState extends State<PaymentScreen>
               const SizedBox(height: 16),
               _buildMarkPaidButton(
                 label: "I've Paid via UPI",
-                returnToOrders: true,
+                returnToOrders: !_isPack,
               ),
             ] else ...[
               _buildNoUpiMessage(),
@@ -785,9 +819,7 @@ class _PaymentScreenState extends State<PaymentScreen>
               ],
               const SizedBox(height: 16),
               _buildMarkPaidButton(
-                label: _isCashOrder
-                    ? "I've arranged cash payment"
-                    : "I've paid / will pay at pickup",
+                label: _offlinePaidLabel,
               ),
             ],
           ],
@@ -851,7 +883,9 @@ class _PaymentScreenState extends State<PaymentScreen>
             ],
           ),
           const Divider(height: 28, color: Color(0xFFEAEFED)),
-          if (_order.isPartnerDelivery && _order.deliveryCharge > 0) ...[
+          if (!_isPack &&
+              _order.isPartnerDelivery &&
+              _order.deliveryCharge > 0) ...[
             _summaryLine('Food', formatRupee(_order.subtotal)),
             const SizedBox(height: 8),
             _summaryLine(
@@ -878,7 +912,13 @@ class _PaymentScreenState extends State<PaymentScreen>
               '₹$_amount',
               emphasized: true,
             ),
-          ] else
+          ] else ...[
+            if (_isPack) ...[
+              _summaryLine('Meal plan', _packMealName),
+              const SizedBox(height: 8),
+              _summaryLine('Meals', _packMealsLine),
+              const SizedBox(height: 8),
+            ],
             Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -900,6 +940,7 @@ class _PaymentScreenState extends State<PaymentScreen>
               ),
             ],
           ),
+          ],
         ],
       ),
     );
@@ -915,11 +956,15 @@ class _PaymentScreenState extends State<PaymentScreen>
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE8DFC0)),
       ),
-      child: const Column(
+      child: Column(
         children: [
-          Icon(Icons.hourglass_top_rounded, color: Color(0xFFB8860B), size: 30),
-          SizedBox(height: 10),
-          Text(
+          const Icon(
+            Icons.hourglass_top_rounded,
+            color: Color(0xFFB8860B),
+            size: 30,
+          ),
+          const SizedBox(height: 10),
+          const Text(
             'Awaiting seller confirmation',
             style: TextStyle(
               fontSize: 16,
@@ -927,17 +972,24 @@ class _PaymentScreenState extends State<PaymentScreen>
               color: Color(0xFF7A5A20),
             ),
           ),
-          SizedBox(height: 6),
+          const SizedBox(height: 6),
           Text(
-            'The seller will confirm this payment. Taking you back to Orders.',
+            _awaitingBody,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
               color: Color(0xFF7A5A20),
               height: 1.4,
             ),
           ),
+          if (_isPack && widget.onBackToMealPlan != null) ...[
+            const SizedBox(height: 14),
+            OutlinedButton(
+              onPressed: widget.onBackToMealPlan,
+              child: const Text('Back to my meal plan'),
+            ),
+          ],
         ],
       ),
     );
@@ -1317,7 +1369,9 @@ class _PaymentScreenState extends State<PaymentScreen>
           ),
           const SizedBox(height: 10),
           Text(
-            _isCashOrder
+            _isPack
+                ? 'This seller has not added a UPI ID yet. Message the seller, pay them directly, then tap below once you have paid.'
+                : _isCashOrder
                 ? 'This order is set to cash. Pay the seller at pickup, then tap below so they can confirm.'
                 : 'This seller has not added a UPI ID, so QR / UPI pay cannot be shown. '
                       'Contact them or pay at pickup, then tap below after you have paid.',

@@ -307,6 +307,7 @@ class OrderPushCoordinator {
   }
 
   static Future<void> recordFromMessage(RemoteMessage message) async {
+    if (message.data['type']?.toString() == 'subscription_update') return;
     final hint = OrderPushHint.fromRemoteMessage(message);
     if (hint == null) return;
     _pending[hint.orderId] = _merge(_pending[hint.orderId], hint);

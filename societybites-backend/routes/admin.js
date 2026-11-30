@@ -66,6 +66,11 @@ const {
   setDeliveryProvider,
   setDeliveryAllowlist,
 } = require("../lib/delivery/deliverySetting");
+const {
+  getSubscriptionsAdminPayload,
+  setSubscriptionsMode,
+  setSubscriptionsAllowlist,
+} = require("../lib/subscriptions/subscriptionSetting");
 const { sellerShareAmount } = require("../lib/payments/sellerShare");
 const { listCouponSellerPayouts } = require("../lib/couponRecon");
 const {
@@ -645,6 +650,7 @@ router.get(
                 {
                   listings: {
                     some: {
+                      catalogType: { not: "PLAN" },
                       name: {
                         contains: searchText,
                         mode: "insensitive",
@@ -777,7 +783,7 @@ router.get(
         _count: {
           select: {
             users: true,
-            listings: true,
+            listings: { where: { catalogType: { not: "PLAN" } } },
             orders: true,
           },
         },
@@ -905,8 +911,15 @@ router.get(
       ? await societyIdsForCityKey(prisma, cityKey)
       : null;
 
+    const requestedCatalog = req.query.catalogType
+      ? String(req.query.catalogType).trim().toUpperCase()
+      : "";
+    const catalogFilter = ["PLAN", "REGULAR", "PREORDER"].includes(requestedCatalog)
+      ? { catalogType: requestedCatalog }
+      : { catalogType: { not: "PLAN" } };
     const where = {
       ...mergeSocietyIdQuery(societyId, citySocietyIds),
+      ...catalogFilter,
       ...(sellerId && { sellerId: String(sellerId) }),
       ...(status && { status: String(status) }),
       ...(search && {
@@ -1191,7 +1204,10 @@ router.get(
         take: 10,
       }),
       prisma.listing.findMany({
-        where: { name: { contains: term, mode: "insensitive" } },
+        where: {
+          catalogType: { not: "PLAN" },
+          name: { contains: term, mode: "insensitive" },
+        },
         select: { id: true, name: true, status: true, sellerId: true },
         take: 10,
       }),
@@ -1274,6 +1290,7 @@ router.get(
       await isWhatsAppOrderNotificationsEnabled();
     const paymentProvider = await getPaymentProvider();
     const delivery = await getDeliveryAdminPayload();
+    const subscriptions = await getSubscriptionsAdminPayload();
     const forceUpdate = await getForceUpdateConfig({ bypassCache: true });
     res.json({
       ...feePayload,
@@ -1281,6 +1298,7 @@ router.get(
       whatsappOrderNotifications,
       paymentProvider,
       ...delivery,
+      ...subscriptions,
       minIosBuild: forceUpdate.minIosBuild,
       minAndroidBuild: forceUpdate.minAndroidBuild,
       iosUpdateUrl: forceUpdate.iosUpdateUrl,
@@ -1309,6 +1327,8 @@ router.patch(
       paymentProvider,
       deliveryProvider,
       deliveryAllowlist,
+      subscriptionsMode,
+      subscriptionsAllowlist,
       minIosBuild,
       minAndroidBuild,
       iosUpdateUrl,
@@ -1357,6 +1377,13 @@ router.patch(
     if (deliveryAllowlist !== undefined) {
       const phones = await setDeliveryAllowlist(deliveryAllowlist);
       updates.deliveryAllowlistCount = phones.length;
+    }
+    if (subscriptionsMode !== undefined) {
+      updates.subscriptionsMode = await setSubscriptionsMode(subscriptionsMode);
+    }
+    if (subscriptionsAllowlist !== undefined) {
+      const phones = await setSubscriptionsAllowlist(subscriptionsAllowlist);
+      updates.subscriptionsAllowlistCount = phones.length;
     }
     const forceUpdates = await setForceUpdateConfig({
       minIosBuild,
@@ -1412,6 +1439,7 @@ router.patch(
       paymentProvider:
         updates.paymentProvider ?? (await getPaymentProvider()),
       ...(await getDeliveryAdminPayload()),
+      ...(await getSubscriptionsAdminPayload()),
       minIosBuild: forceUpdate.minIosBuild,
       minAndroidBuild: forceUpdate.minAndroidBuild,
       iosUpdateUrl: forceUpdate.iosUpdateUrl,

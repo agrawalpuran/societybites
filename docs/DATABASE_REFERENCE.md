@@ -60,6 +60,8 @@ These are rows in `AppSetting`, not columns.
 | `min_ios_build`, `min_android_build` | Force update | `0` |
 | `ios_update_url`, `android_update_url` | Store links | empty |
 | `marketing_push_last_sent_at` | Last marketing push time | none |
+| `subscriptions_mode` | Meal plans kill switch: `off`, `allowlist`, or `on`. Missing or invalid means `off` | `off` |
+| `subscriptions_allowlist` | JSON array of seller phones stored as `+91XXXXXXXXXX`. Checked only when mode is `allowlist` | empty |
 
 ## Models
 
@@ -83,6 +85,7 @@ Identity, seller kitchen settings, and the buyer's current society.
 | `deliveryCharge` | Float | Legacy. Default 0 |
 | `deliveryChargeInSociety`, `deliveryChargeNearby`, `deliveryChargeExtended` | Float | Default 0 |
 | `paymentPreference` | String | Default `COD_IN_SOCIETY_UPI_OUTSIDE`. Also `UPI_ONLY`, `UPI_AND_COD` |
+| `planPayTiming` | String | Default `ADVANCE_ONLY`. Also `ALLOW_PAY_AFTER`. Seller-wide meal-plan pack timing. Buyers cannot change it |
 | `outsideDeliveryCollectBy` | String | Default `seller`. Also `delivery_person` |
 | `kitchenOpensAt`, `kitchenClosesAt` | String? | `HH:mm` IST. Both null means always open |
 | `fssaiNumber`, `fssaiExpiry`, `fssaiRegisteredName` | | Capture fields. Review workflow is `SellerFssai` |
@@ -95,7 +98,7 @@ Identity, seller kitchen settings, and the buyer's current society.
 | `createdAt` | DateTime | |
 | `societyId`, `flatId` | String? | Current society and flat. Not a unique "lifetime society" |
 
-Relations: society, flat, listings, orders as buyer, reviews, messages, device tokens, refresh tokens, coupons, FSSAI, staff memberships, payout profile, buyer addresses, kitchen moves, audit logs.
+Relations: society, flat, listings, orders as buyer, reviews, messages, device tokens, refresh tokens, coupons, FSSAI, staff memberships, payout profile, buyer addresses, kitchen moves, audit logs, meal plans as seller, subscriptions as buyer.
 
 ### SellerStaffMembership
 
@@ -175,7 +178,7 @@ Saved buyer place. `selected` marks the place copied onto `User`. Index `(userId
 | `status` | String | Default `active`. Application also uses `draft`, `paused`, `expired`, `sold_out`, `inactive`. New `POST /listings` starts as `draft` |
 | `featured` | Boolean | |
 | `displayOrder` | Int? | |
-| `catalogType` | String | Default `REGULAR`. Also `PREORDER` |
+| `catalogType` | String | Default `REGULAR`. Also `PREORDER` and `PLAN`. `POST /meal-plans` creates a `PLAN` carrier with status `inactive`. Generic listing create and catalog-type change still reject `PLAN` |
 | `availabilityMode` | String | Default `READY_NOW`. Also `MADE_TO_ORDER` |
 | `preparationTimeMinutes`, `maxDailyOrders` | Int? | |
 | `recurringEnabled` | Boolean | |
@@ -187,7 +190,7 @@ Saved buyer place. `selected` marks the place copied onto `User`. Index `(userId
 | `discountEnabled`, `discountPercent`, `discountStartsAt`, `discountEndsAt` | | Sale layer. Does not overwrite `price` |
 | `createdAt`, `updatedAt` | DateTime | |
 
-Indexes: `(societyId, status)`, `sellerId`, `campaignId`, `sourceListingId`, `variantGroupId`.
+Indexes: `(societyId, status)`, `sellerId`, `campaignId`, `sourceListingId`, `variantGroupId`. Optional one-to-one `mealPlan`.
 
 ### ListingLike
 
@@ -204,7 +207,7 @@ Indexes: `(societyId, status)`, `sellerId`, `campaignId`, `sourceListingId`, `va
 | `id` | String | |
 | `orderNumber` | String | Unique |
 | `buyerId`, `societyId` | String | |
-| `type` | String | Default `regular`. Also `pre_order` |
+| `type` | String | Default `regular`. Also `pre_order` and `subscription_pack` |
 | `campaignId` | String? | |
 | `fulfilmentMethod` | String? | `pickup` or `seller_delivery`. Null on regular orders per schema comment |
 | `deliveryCharge` | Float | Default 0 |
@@ -226,7 +229,68 @@ Indexes: `(societyId, status)`, `sellerId`, `campaignId`, `sourceListingId`, `va
 | `rejectReason`, `rejectedAt`, `rejectedBy` | | |
 | `cancelReason` | String? | |
 
-Indexes: `(buyerId, createdAt)`, `(societyId, status)`, `campaignId`, `type`.
+Indexes: `(buyerId, createdAt)`, `(societyId, status)`, `campaignId`, `type`. Optional one-to-one `subscription` when the order is a pack bill.
+
+### MealPlan
+
+One row per meal plan. Name, description, image, food type, and pickup text stay on the carrier `Listing`. `POST /meal-plans` writes both rows. `societyId` is stored and is not a foreign key.
+
+| Field | Type | Notes |
+|---|---|---|
+| `listingId` | String | Unique. Foreign key to `Listing` |
+| `sellerId` | String | Foreign key to `User` |
+| `societyId` | String | No foreign key |
+| `status` | String | Default `draft`. Also `open`, `paused`, `closed` |
+| `pricePerMeal` | Float | |
+| `cookDays` | Int[] | ISO weekdays 1 through 7 |
+| `deliveryMinute` | Int | Minutes from IST midnight |
+| `noticeHours` | Int | 6, 12, 24, or 48 |
+| `durationsDays` | Int[] | Subset of 3, 7, 10 |
+| `cadences` | String[] | Subset of `EVERY_DAY`, `EVERY_2ND_DAY`, `EVERY_3RD_DAY` |
+| `fulfilmentMethod` | String | `pickup` or `seller_delivery` |
+| `maxSubscribers` | Int? | Null means no cap |
+| `dayMenu` | Json | Dish name for each cook day. Keys are `"1"` through `"7"`. Default `{}` |
+
+Indexes: `(sellerId, status)`, `(societyId, status)`.
+
+### Subscription
+
+One buyer's pack. Plan terms are copied onto the row. `sellerId` and `societyId` are stored and are not foreign keys.
+
+| Field | Type | Notes |
+|---|---|---|
+| `planId` | String | Foreign key to `MealPlan` |
+| `buyerId` | String | Foreign key to `User` |
+| `sellerId`, `societyId` | String | No foreign key |
+| `status` | String | `pending_payment`, `active`, `ended`, `cancelled` |
+| `cadence` | String | |
+| `durationDays` | Int | |
+| `startDate` | String | IST `YYYY-MM-DD`, varchar(10) |
+| `mealsTotal` | Int | |
+| `pricePerMeal`, `totalAmount` | Float | |
+| `payTiming` | String | `ADVANCE` or `PAY_AFTER` |
+| `cookDays`, `deliveryMinute`, `noticeHours`, `fulfilmentMethod` | | Snapshots |
+| `billOrderId` | String | Unique foreign key to `Order` |
+| `cancelledBy` | String? | `buyer` or `seller` |
+| `cancelledAt`, `endedAt`, `reconciledAt` | DateTime? | `reconciledAt` null means the reconcile job has not finished this row |
+
+Indexes: `(buyerId, status)`, `(sellerId, status)`, `(planId, status)`, `(status, reconciledAt)`. Partial unique index `Subscription_one_open_per_buyer_plan` on `(buyerId, planId)` where status is `pending_payment` or `active`. That index is in the migration SQL only.
+
+### SubscriptionDrop
+
+One meal on one IST date. Deleting the subscription deletes its drops.
+
+| Field | Type | Notes |
+|---|---|---|
+| `subscriptionId` | String | Foreign key to `Subscription`, cascade delete |
+| `dropDate` | String | IST `YYYY-MM-DD`, varchar(10) |
+| `status` | String | Default `scheduled`. Also `delivered`, `skipped`, `skipped_late`, `missed`, `cancelled` |
+| `changedBy` | String? | `buyer`, `seller`, `seller_holiday`, `system` |
+| `menuLabel` | String? | Dish name copied from the plan menu when this meal row was created |
+| `replacementForDropId` | String? | No foreign key |
+| `skippedAt`, `deliveredAt` | DateTime? | |
+
+Unique `(subscriptionId, dropDate)`. Index `(dropDate, status)`. A buyer swap of two `menuLabel` values inside one pack is version 2 and is not built. The stored label is the hook for that later change.
 
 ### DeliveryTask
 
@@ -313,3 +377,5 @@ Discount amount and status. `order` set null if the order row is removed. Coupon
 Later migrations, in chronological order, add: pre-order cover and fulfilment notes, Google place fields on societies, food type, selling reach and city reach, seller fulfilment, listing catalog type and source listing, listing categories, seller payment preference, availability mode, order messages, requested ready time, seller FSSAI fields, recurring availability, delivery charges by reach, seller terms, COD-in-society default, kitchen hours, issue reports and messages, coupons, address proof, order cancel reason, address proof review, order idempotency, FSSAI framework, name and expiry, deferred details, hide flat number, listing display order, outside delivery cash, festival banners, listing variants, seller staff, reach radius, variant inventory modes, payment reminder time, listing discount, FSSAI assistance notes, listing likes, UPI account type, coupon seller scope, storefront slug, payment provider, coupon society scope, buyer addresses, and kitchen moves.
 
 Apply with Prisma migrate. `npm start` runs `scripts/ensure-db-migrations.js` unless `SKIP_DB_MIGRATE=true`. Do not hand-edit production data from the app boot path.
+
+`20261127120000_meal_plans` adds `User.planPayTiming`, `MealPlan`, `Subscription`, `SubscriptionDrop`, and the partial unique index. `npx prisma migrate deploy` applied it on UAT host `aws-1-ap-southeast-2.pooler.supabase.com` on 29 November 2026. The production copy on `aws-1-ap-south-1.pooler.supabase.com` was not migrated. `20261129120000_meal_plan_day_menu` adds `MealPlan.dayMenu` and `SubscriptionDrop.menuLabel`.
