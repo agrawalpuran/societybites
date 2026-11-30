@@ -1,17 +1,8 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../widgets/listing_image.dart';
-import '../widgets/listing_like_button.dart';
-import '../utils/listing_timing_chip.dart';
-import '../widgets/listing_compact_card_header.dart';
-import '../widgets/listing_buyer_price.dart';
-import '../widgets/listing_portion_caption.dart';
 import '../widgets/app_header.dart';
-import '../widgets/made_to_order_hint.dart';
-import '../widgets/recurring_availability_hint.dart';
 import '../models/data.dart';
 import '../models/kitchen_hours.dart';
 import '../models/guest_kitchen.dart';
@@ -36,16 +27,13 @@ import 'home_listing_filter.dart';
 import '../models/selling_reach.dart';
 import '../widgets/food_type_selector.dart';
 import '../widgets/one_seller_cart.dart';
-import '../widgets/listing_purchase_slot.dart';
 import '../widgets/floating_cart_bar.dart';
-import '../widgets/listing_cart_controls.dart';
 import '../widgets/listing_variant_picker_sheet.dart';
 import '../widgets/carousel_page_dots.dart';
+import '../widgets/kitchen_showcase_card.dart';
 import '../widgets/home_distance_chip.dart';
 import '../widgets/guest_order_auth.dart';
 import '../widgets/status_banner.dart';
-import '../widgets/listing_rating_mark.dart';
-import '../widgets/listing_type_badge.dart';
 import '../widgets/seller_avatar.dart';
 import '../widgets/feed_refresh_bar.dart';
 import '../utils/listing_image_precache.dart';
@@ -55,7 +43,6 @@ import '../home/marketplace_metrics.dart';
 import '../web/web_breakpoints.dart';
 import '../web/web_marketplace_home.dart';
 import '../preview/festival_banner_preview.dart';
-import '../models/festival_banner_content.dart';
 import '../widgets/festival_announcement_banner.dart';
 import '../widgets/festival_banner_preview_controls.dart';
 import '../widgets/festival_home_hero_section.dart';
@@ -124,8 +111,6 @@ class HomeScreenState extends State<HomeScreen> {
   String? _selectedFoodType;
   bool _didNotifyInitialSuccess = false;
   bool _showAllItems = false;
-  String _randomAllItemKey = '';
-  List<String> _randomAllItemIds = const [];
   String? _buyerSocietyId;
   HomeListingReach? _expandedReach;
   SellingReach _cityReach = const SellingReach();
@@ -239,7 +224,7 @@ class HomeScreenState extends State<HomeScreen> {
     return [
       ..._mobileListingsForReach(HomeListingReach.inSociety)
           .take(homeReachPreviewCount),
-      ..._visibleAvailable,
+      for (final shelf in _visibleKitchenShelves) ...shelf.dishes.take(2),
     ];
   }
 
@@ -620,31 +605,36 @@ class HomeScreenState extends State<HomeScreen> {
       _listingType == HomeListingType.all &&
       !_justAdded;
 
+  List<KitchenShelf> get _kitchenShelves =>
+      kitchensFromListings(_available, searchQuery: _searchQuery);
+
   bool get _shouldPreviewAllItems =>
       !_showAllItems &&
       _isBrowsingUnfiltered &&
-      _available.length > homeAllItemsRandomPreviewCount;
+      _kitchenShelves.length > homeAllItemsRandomPreviewCount;
 
-  List<FoodItem> get _visibleAvailable {
-    if (!_shouldPreviewAllItems) return _available;
-    return _randomAllItemsPreview();
+  List<KitchenShelf> get _visibleKitchenShelves {
+    final shelves = _kitchenShelves;
+    if (!_shouldPreviewAllItems) return shelves;
+    return shelves.take(homeAllItemsRandomPreviewCount).toList();
   }
 
-  List<FoodItem> _randomAllItemsPreview() {
-    final available = _available;
-    final key = available.map((food) => food.id).join('\u0001');
-    if (key != _randomAllItemKey) {
-      final shuffled = List<FoodItem>.of(available)..shuffle(Random());
-      _randomAllItemIds = shuffled
-          .take(homeAllItemsRandomPreviewCount)
-          .map((food) => food.id)
-          .toList();
-      _randomAllItemKey = key;
-    }
-    final byId = {for (final food in available) food.id: food};
+  List<Widget> _kitchenCards(
+    List<KitchenShelf> shelves, {
+    required String keyPrefix,
+  }) {
     return [
-      for (final id in _randomAllItemIds)
-        if (byId[id] != null) byId[id]!,
+      for (final shelf in shelves)
+        Padding(
+          key: ValueKey('$keyPrefix-${shelf.sellerId}'),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+          child: KitchenShowcaseCard(
+            key: ValueKey('kitchen-shelf-$keyPrefix-${shelf.sellerId}'),
+            shelf: shelf,
+            onOpenDish: _openDetail,
+            onOpenSeller: (food) => _openSeller(sellerFromListing(food)),
+          ),
+        ),
     ];
   }
 
@@ -1184,17 +1174,20 @@ class HomeScreenState extends State<HomeScreen> {
     if (useWebMarketplaceLayout(context)) {
       final webHome = _buildWebMarketplace();
       if (FestivalBannerPreview.instance.showDevControls) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const FestivalBannerPreviewControls(),
-            Expanded(child: webHome),
-          ],
+        return KitchenCarouselClock(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const FestivalBannerPreviewControls(),
+              Expanded(child: webHome),
+            ],
+          ),
         );
       }
-      return webHome;
+      return KitchenCarouselClock(child: webHome);
     }
-    return Scaffold(
+    return KitchenCarouselClock(
+      child: Scaffold(
       backgroundColor: const Color(0xFFF8FAF9),
       floatingActionButton: const FloatingCartBar(),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
@@ -1322,6 +1315,7 @@ class HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
+      ),
     );
   }
 
@@ -1984,15 +1978,13 @@ class HomeScreenState extends State<HomeScreen> {
         listings: listings,
       );
     }
+    final shelves = kitchensFromListings(listings, searchQuery: _searchQuery);
     return _TodaysSpecialsSection(
-      specials: listings.take(homeReachPreviewCount).toList(),
-      showSeeAll: listings.length > homeReachPreviewCount,
+      shelves: shelves.take(homeReachPreviewCount).toList(),
+      showSeeAll: shelves.length > homeReachPreviewCount,
       onSeeAll: () => _expandReach(HomeListingReach.inSociety),
-      cartQtyFor: _cartQtyFor,
-      onAdd: (food) => _adjustCartQuantity(food, 1),
-      onRemove: (food) => _adjustCartQuantity(food, -1),
-      onTap: _openDetail,
-      onSellerTap: (food) => _openSeller(sellerFromListing(food)),
+      cardsFor: (shelves) =>
+          _kitchenCards(shelves, keyPrefix: 'home-special-kitchen'),
     );
   }
 
@@ -2035,11 +2027,12 @@ class HomeScreenState extends State<HomeScreen> {
     required List<FoodItem> listings,
   }) {
     if (listings.isEmpty) return const SizedBox.shrink();
+    final shelves = kitchensFromListings(listings, searchQuery: _searchQuery);
     final expanded = _expandedReach == reach;
-    final canToggle = listings.length > homeReachPreviewCount;
+    final canToggle = shelves.length > homeReachPreviewCount;
     final visible = expanded
-        ? listings
-        : listings.take(homeReachPreviewCount).toList();
+        ? shelves
+        : shelves.take(homeReachPreviewCount).toList();
     final seeAllKey = switch (reach) {
       HomeListingReach.inSociety => const Key('home-see-all-in-society'),
       HomeListingReach.beyondSociety => const Key('home-see-all-beyond'),
@@ -2104,35 +2097,7 @@ class HomeScreenState extends State<HomeScreen> {
           )
         else
           const SizedBox(height: 12),
-        if (expanded)
-          ...visible.map(
-            (food) => _AvailableItemTile(
-              key: ValueKey('home-reach-tile-${food.id}'),
-              food: food,
-              cartQty: _cartQtyFor(food),
-              onAdd: () => _adjustCartQuantity(food, 1),
-              onRemove: () => _adjustCartQuantity(food, -1),
-              onTap: () => _openDetail(food),
-              onSellerTap: () => _openSeller(sellerFromListing(food)),
-            ),
-          )
-        else
-          PagedHorizontalList(
-            height: 252,
-            itemCount: visible.length,
-            itemBuilder: (_, i) {
-              final food = visible[i];
-              return _SpecialCard(
-                key: ValueKey('home-reach-card-${food.id}'),
-                food: food,
-                cartQty: _cartQtyFor(food),
-                onAdd: () => _adjustCartQuantity(food, 1),
-                onRemove: () => _adjustCartQuantity(food, -1),
-                onTap: () => _openDetail(food),
-                onSellerTap: () => _openSeller(sellerFromListing(food)),
-              );
-            },
-          ),
+        ..._kitchenCards(visible, keyPrefix: 'home-reach-kitchen'),
       ],
     );
   }
@@ -2185,7 +2150,7 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSeeAllItemsButton() {
-    final remaining = _available.length - _visibleAvailable.length;
+    final remaining = _kitchenShelves.length - _visibleKitchenShelves.length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
       child: SizedBox(
@@ -2203,8 +2168,8 @@ class HomeScreenState extends State<HomeScreen> {
           ),
           child: Text(
             remaining == 1
-                ? 'See all ($remaining more listing)'
-                : 'See all ($remaining more listings)',
+                ? 'See all ($remaining more kitchen)'
+                : 'See all ($remaining more kitchens)',
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
         ),
@@ -2285,18 +2250,8 @@ class HomeScreenState extends State<HomeScreen> {
     }
 
     return SliverList(
-      delegate: SliverChildBuilderDelegate(
-        (context, i) => _AvailableItemTile(
-          key: ValueKey('home-all-item-${_visibleAvailable[i].id}'),
-          food: _visibleAvailable[i],
-          cartQty: _cartQtyFor(_visibleAvailable[i]),
-          onAdd: () => _adjustCartQuantity(_visibleAvailable[i], 1),
-          onRemove: () => _adjustCartQuantity(_visibleAvailable[i], -1),
-          onTap: () => _openDetail(_visibleAvailable[i]),
-          onSellerTap: () =>
-              _openSeller(sellerFromListing(_visibleAvailable[i])),
-        ),
-        childCount: _visibleAvailable.length,
+      delegate: SliverChildListDelegate(
+        _kitchenCards(_visibleKitchenShelves, keyPrefix: 'home-all-item'),
       ),
     );
   }
@@ -2414,22 +2369,14 @@ class _SellerChip extends StatelessWidget {
 /// Today's Specials carousel. Dots under the row show there is more to scroll.
 class _TodaysSpecialsSection extends StatelessWidget {
   const _TodaysSpecialsSection({
-    required this.specials,
-    required this.cartQtyFor,
-    required this.onAdd,
-    required this.onRemove,
-    required this.onTap,
-    required this.onSellerTap,
+    required this.shelves,
+    required this.cardsFor,
     this.showSeeAll = false,
     this.onSeeAll,
   });
 
-  final List<FoodItem> specials;
-  final int Function(FoodItem food) cartQtyFor;
-  final void Function(FoodItem food) onAdd;
-  final void Function(FoodItem food) onRemove;
-  final void Function(FoodItem food) onTap;
-  final void Function(FoodItem food) onSellerTap;
+  final List<KitchenShelf> shelves;
+  final List<Widget> Function(List<KitchenShelf> shelves) cardsFor;
   final bool showSeeAll;
   final VoidCallback? onSeeAll;
 
@@ -2470,456 +2417,8 @@ class _TodaysSpecialsSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        PagedHorizontalList(
-          height: 252,
-          itemCount: specials.length,
-          itemBuilder: (_, i) {
-            final food = specials[i];
-            return _SpecialCard(
-              key: ValueKey('home-special-card-${food.id}'),
-              food: food,
-              cartQty: cartQtyFor(food),
-              onAdd: () => onAdd(food),
-              onRemove: () => onRemove(food),
-              onTap: () => onTap(food),
-              onSellerTap: () => onSellerTap(food),
-            );
-          },
-        ),
+        ...cardsFor(shelves),
       ],
-    );
-  }
-}
-
-class _SpecialCard extends StatelessWidget {
-  const _SpecialCard({
-    super.key,
-    required this.food,
-    required this.cartQty,
-    required this.onAdd,
-    required this.onRemove,
-    required this.onTap,
-    required this.onSellerTap,
-  });
-
-  final FoodItem food;
-  final int cartQty;
-  final VoidCallback onAdd;
-  final VoidCallback onRemove;
-  final VoidCallback onTap;
-  final VoidCallback onSellerTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = food.bgColor.computeLuminance() < 0.4;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 190,
-        decoration: BoxDecoration(
-          color: food.bgColor,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ListingCompactCardHeader(food: food, isDark: isDark),
-            Expanded(
-              child: Center(
-                child: ListingImage(
-                  food: food,
-                  width: 112,
-                  height: 112,
-                  borderRadius: 0,
-                  iconSize: 60,
-                  showTriedBadge: true,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
-              child: Text(
-                food.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : const Color(0xFF101617),
-                  height: 1.2,
-                ),
-              ),
-            ),
-            if (food.isMadeToOrder)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 2),
-                child: MadeToOrderHint(
-                  food: food,
-                  compact: true,
-                  timingOnly: true,
-                ),
-              ),
-            if (food.isRecurringReadyNow)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 2),
-                child: RecurringAvailabilityHint(food: food, compact: true),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        GestureDetector(
-                          onTap: onSellerTap,
-                          child: Text(
-                            'By ${food.sellerName}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.25,
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0E5A47),
-                              decoration: TextDecoration.underline,
-                              decorationColor: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0E5A47),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        if (food.homePlaceLabel.isNotEmpty)
-                          Text(
-                            food.homePlaceLabel,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.25,
-                              color: isDark
-                                  ? Colors.white70
-                                  : const Color(0xFF6A7774),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (listingSoldCaption(food.quantitySold).isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6, top: 1),
-                      child: Text(
-                        listingSoldCaption(food.quantitySold),
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.25,
-                          fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? Colors.white70
-                              : const Color(0xFF6A7774),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 4, 10, 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: ListingCompactPriceRow(food: food, isDark: isDark),
-                  ),
-                  const SizedBox(width: 6),
-                  MarketplacePurchaseSlot(
-                        food: food,
-                        cartQty: cartQty,
-                        soldOut: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFD94F4F),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Text(
-                            'SOLD OUT',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                        addButton: ListingCartAddButton(
-                          onPressed: onAdd,
-                          optionsLabel: listingOptionsLabel(food),
-                        ),
-                        qtyStepper: ListingCartQtyStepper(
-                          qty: cartQty,
-                          onIncrement: onAdd,
-                          onDecrement: onRemove,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AvailableItemTile extends StatelessWidget {
-  const _AvailableItemTile({
-    super.key,
-    required this.food,
-    required this.cartQty,
-    required this.onAdd,
-    required this.onRemove,
-    required this.onTap,
-    required this.onSellerTap,
-  });
-
-  final FoodItem food;
-  final int cartQty;
-  final VoidCallback onAdd;
-  final VoidCallback onRemove;
-  final VoidCallback onTap;
-  final VoidCallback onSellerTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFEAEFED)),
-        ),
-        child: Row(
-          children: [
-            ListingImage(
-              food: food,
-              width: 72,
-              height: 72,
-              iconSize: 36,
-              showTriedBadge: true,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              food.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF101617),
-                                height: 1.2,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              children: [
-                                ListingTypeBadge(food: food, dense: true),
-                                if (food.isNewListing()) ...[
-                                  const SizedBox(width: 6),
-                                  const ListingNewChip(dense: true),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          ListingBuyerPriceText(
-                            food: food,
-                            useCardLabel: true,
-                            alignEnd: true,
-                            chargedStyle: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF0E5A47),
-                            ),
-                          ),
-                          ListingPortionCaption(food: food),
-                          const SizedBox(height: 2),
-                          ListingLikeButton(food: food),
-                          if (listingSoldCaption(
-                            food.quantitySold,
-                          ).isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              listingSoldCaption(food.quantitySold),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF6A7774),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                  MadeToOrderHint(food: food, compact: true),
-                  RecurringAvailabilityHint(food: food, compact: true),
-                  const SizedBox(height: 4),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: GestureDetector(
-                                onTap: onSellerTap,
-                                child: Text(
-                                  food.sellerName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Color(0xFF0E5A47),
-                                    decoration: TextDecoration.underline,
-                                    decorationColor: Color(0xFF0E5A47),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Flexible(
-                              child: Text(
-                                ', ${food.homePlaceLabel}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Color(0xFF6A7774),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ListingRatingMark(food: food, showNewBadge: false),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      if (showListingScheduleChipOnHomeCard(food)) ...[
-                        Flexible(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE8F5EE),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.schedule_rounded,
-                                    size: 13,
-                                    color: Color(0xFF0E5A47),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      listingScheduleCaption(food),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        height: 1.25,
-                                        color: Color(0xFF0E5A47),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      MarketplacePurchaseSlot(
-                        food: food,
-                        cartQty: cartQty,
-                        soldOut: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFD94F4F),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Text(
-                            'SOLD OUT',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                        addButton: ListingCartAddButton(
-                          onPressed: onAdd,
-                          compact: true,
-                          optionsLabel: listingOptionsLabel(food),
-                        ),
-                        qtyStepper: ListingCartQtyStepper(
-                          qty: cartQty,
-                          onIncrement: onAdd,
-                          onDecrement: onRemove,
-                          compact: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

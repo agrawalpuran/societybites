@@ -187,7 +187,12 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(400, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    final listings = List.generate(16, (i) => _listingJson(name: 'Dish $i'));
+    final listings = List.generate(6, (i) {
+      return _listingJson(name: 'Dish $i')
+        ..['id'] = 'dish-$i'
+        ..['sellerId'] = 'seller-$i'
+        ..['sellerName'] = 'Cook $i';
+    });
 
     await tester.pumpWidget(
       MaterialApp(home: HomeScreen(fetchListings: () async => listings)),
@@ -213,14 +218,24 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(400, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    final extended = List.generate(8, (i) {
-      return _listingJson(name: 'Around Dish $i')
-        ..['id'] = 'ext-$i'
-        ..['societyId'] = 'ext-soc'
-        ..['sellerId'] = 'ext-cook'
-        ..['sellerName'] = 'Extended Cook'
-        ..['sellingReachLevel'] = 'EXTENDED'
-        ..['distanceKm'] = 12;
+    final extendedSellers = List.generate(7, (i) {
+      return {
+        'seller': {
+          'id': 'ext-$i',
+          'name': 'Cook $i',
+          'sellingReachLevel': 'EXTENDED',
+          'distanceKm': 12,
+        },
+        'listings': [
+          _listingJson(name: 'Around Dish $i')
+            ..['id'] = 'ext-$i'
+            ..['societyId'] = 'ext-soc'
+            ..['sellerId'] = 'ext-$i'
+            ..['sellerName'] = 'Cook $i'
+            ..['sellingReachLevel'] = 'EXTENDED'
+            ..['distanceKm'] = 12,
+        ],
+      };
     });
 
     await tester.pumpWidget(
@@ -233,17 +248,7 @@ void main() {
             'available': true,
             'nearbyRadiusKm': 8,
             'extendedRadiusKm': 15,
-            'sellers': [
-              {
-                'seller': {
-                  'id': 'ext-cook',
-                  'name': 'Extended Cook',
-                  'sellingReachLevel': 'EXTENDED',
-                  'distanceKm': 12,
-                },
-                'listings': extended,
-              },
-            ],
+            'sellers': extendedSellers,
           },
         ),
       ),
@@ -253,9 +258,8 @@ void main() {
 
     expect(find.byKey(const Key('home-see-all-beyond')), findsOneWidget);
     expect(find.text('SHOW LESS'), findsNothing);
-    expect(find.byKey(const ValueKey('home-reach-card-ext-0')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-reach-card-ext-7')), findsNothing);
-    expect(find.byKey(const ValueKey('home-reach-tile-ext-7')), findsNothing);
+    expect(find.byKey(const ValueKey('home-reach-kitchen-ext-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-reach-kitchen-ext-6')), findsNothing);
 
     await tester.ensureVisible(find.byKey(const Key('home-see-all-beyond')));
     await tester.tap(find.byKey(const Key('home-see-all-beyond')));
@@ -264,26 +268,18 @@ void main() {
     expect(find.byKey(const Key('home-see-all-beyond')), findsNothing);
     expect(find.byKey(const Key('home-show-less-beyond')), findsOneWidget);
     expect(find.text('SHOW LESS'), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-reach-tile-ext-0')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-reach-tile-ext-7')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-reach-card-ext-0')), findsNothing);
-    expect(find.text("Today's Specials in Your Society"), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-reach-kitchen-ext-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-reach-kitchen-ext-6')), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('home-show-less-beyond')));
     await tester.tap(find.byKey(const Key('home-show-less-beyond')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.byKey(const Key('home-see-all-beyond')), findsOneWidget);
     expect(find.text('SHOW LESS'), findsNothing);
-    expect(find.byKey(const ValueKey('home-reach-card-ext-0')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-reach-tile-ext-7')), findsNothing);
-
-    await tester.tap(find.byKey(const Key('home-see-all-beyond')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('home-show-less-beyond')));
-    await tester.pump();
-    expect(find.byKey(const Key('home-see-all-beyond')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home-reach-tile-ext-7')), findsNothing);
+    expect(find.byKey(const ValueKey('home-reach-kitchen-ext-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-reach-kitchen-ext-6')), findsNothing);
   });
 
   testWidgets('Home search shows matching listings as the user types', (
@@ -308,7 +304,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('All Items'), findsOneWidget);
-    expect(find.text('Tomato Pickle'), findsWidgets);
+    expect(find.text('Birthday Cakes'), findsWidgets);
 
     await tester.enterText(find.byKey(const Key('home-search-field')), 'pick');
     await tester.pump();
@@ -643,6 +639,16 @@ void main() {
 
     expect(find.text('goungura pickle'), findsWidgets);
     expect(find.text('Dry fruit dessert'), findsWidgets);
+    await tester.fling(
+      find.descendant(
+        of: find.byKey(const ValueKey('home-all-item-amita')),
+        matching: find.byKey(const ValueKey('kitchen-photo-dry-fruit')),
+      ),
+      const Offset(-400, 0),
+      1200,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Hyderabadi Chicken Biryani'), findsWidgets);
 
     await tester.tap(find.byKey(const Key('home-veg-toggle')));
@@ -826,11 +832,9 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('2 sold'), findsWidgets);
-      expect(find.text('REGULAR'), findsWidgets);
-
-      final addSize = tester.getSize(find.text('Add').first);
-      expect(addSize.width, greaterThan(addSize.height));
+      expect(find.text('veg Sushi'), findsWidgets);
+      expect(find.text('Puran Agrawal'), findsWidgets);
+      expect(find.text('Add'), findsNothing);
     },
   );
 }

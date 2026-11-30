@@ -329,6 +329,81 @@ List<FoodItem> limitListingsPerSeller(
   return [...head, ...stillDeferred];
 }
 
+/// One shelf per kitchen, in the order the dishes were already ranked.
+/// A search puts that kitchen's best name match on the first photo.
+class KitchenShelf {
+  const KitchenShelf({required this.sellerId, required this.dishes});
+
+  final String sellerId;
+  final List<FoodItem> dishes;
+
+  FoodItem get lead => dishes.first;
+
+  int get reviewCount =>
+      dishes.fold<int>(0, (sum, dish) => sum + dish.reviewCount);
+
+  double get rating {
+    final reviews = reviewCount;
+    if (reviews == 0) return 0;
+    final weighted = dishes.fold<double>(
+      0,
+      (sum, dish) => sum + dish.rating * dish.reviewCount,
+    );
+    return weighted / reviews;
+  }
+}
+
+String _kitchenShelfId(FoodItem food) {
+  final sellerId = food.sellerId.trim();
+  if (sellerId.isNotEmpty) return sellerId;
+  return 'dish:${food.id}';
+}
+
+List<FoodItem> _leadWithSearch(List<FoodItem> dishes, String query) {
+  if (query.isEmpty || dishes.length < 2) {
+    return List<FoodItem>.unmodifiable(dishes);
+  }
+  var bestIndex = 0;
+  var bestScore = homeSearchMatchScore(dishes[0], query);
+  for (var i = 1; i < dishes.length; i++) {
+    final score = homeSearchMatchScore(dishes[i], query);
+    if (score < bestScore) {
+      bestScore = score;
+      bestIndex = i;
+    }
+  }
+  if (bestIndex == 0) return List<FoodItem>.unmodifiable(dishes);
+  return List<FoodItem>.unmodifiable([
+    dishes[bestIndex],
+    for (var i = 0; i < dishes.length; i++)
+      if (i != bestIndex) dishes[i],
+  ]);
+}
+
+List<KitchenShelf> kitchensFromListings(
+  List<FoodItem> ranked, {
+  String searchQuery = '',
+}) {
+  if (ranked.isEmpty) return const [];
+  final query = searchQuery.trim();
+  final order = <String>[];
+  final groups = <String, List<FoodItem>>{};
+  for (final food in ranked) {
+    final id = _kitchenShelfId(food);
+    groups.putIfAbsent(id, () {
+      order.add(id);
+      return <FoodItem>[];
+    }).add(food);
+  }
+  return [
+    for (final id in order)
+      KitchenShelf(
+        sellerId: id,
+        dishes: _leadWithSearch(groups[id]!, query),
+      ),
+  ];
+}
+
 /// Collapsed web/Home grids: two dishes per kitchen. If only one kitchen
 /// listed anything, keep that kitchen's dishes so the section is not empty.
 List<FoodItem> previewListingsPerSeller(List<FoodItem> ranked) {

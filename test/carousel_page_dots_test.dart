@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:societybites/widgets/carousel_page_dots.dart';
 
@@ -33,5 +34,37 @@ void main() {
     expect(start, (active: 0, count: 3));
     expect(end.active, 2);
     expect(end.count, 3);
+  });
+
+  testWidgets('a kitchen card draws one dot per dish', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 220,
+            child: CarouselPageDots(
+              activePage: 2,
+              pageCount: 10,
+              onePerPage: true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(AnimatedContainer), findsNWidgets(10));
+    expect(find.bySemanticsLabel('Page 3 of 10'), findsOneWidget);
+  });
+
+  testWidgets('seller rows stay on a three-dot window', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Center(
+          child: CarouselPageDots(activePage: 3, pageCount: 6),
+        ),
+      ),
+    );
+
+    expect(find.byType(AnimatedContainer), findsNWidgets(3));
   });
 }

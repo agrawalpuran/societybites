@@ -31,34 +31,59 @@ class CarouselPageDots extends StatelessWidget {
     super.key,
     required this.activePage,
     required this.pageCount,
+    this.onePerPage = false,
   });
 
   final int activePage;
   final int pageCount;
 
+  /// Kitchen cards pass true so each dish has its own dot. Seller rows keep
+  /// the three-dot window from [carouselDotWindow].
+  final bool onePerPage;
+
   @override
   Widget build(BuildContext context) {
+    if (pageCount <= 1) return const SizedBox.shrink();
+    if (onePerPage) {
+      final active = activePage.clamp(0, pageCount - 1);
+      return Semantics(
+        label: 'Page ${active + 1} of $pageCount',
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < pageCount; i++)
+                _dot(selected: i == active),
+            ],
+          ),
+        ),
+      );
+    }
     final window = carouselDotWindow(pageCount, activePage);
     if (window.count <= 1) return const SizedBox.shrink();
     return Semantics(
       label: 'Page ${activePage + 1} of $pageCount',
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: List.generate(window.count, (i) {
-          final selected = i == window.active;
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: selected ? 16 : 6,
-            height: 6,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            decoration: BoxDecoration(
-              color: selected
-                  ? const Color(0xFF0E5A47)
-                  : const Color(0xFFD4DBD8),
-              borderRadius: BorderRadius.circular(6),
-            ),
-          );
-        }),
+        children: [
+          for (var i = 0; i < window.count; i++)
+            _dot(selected: i == window.active),
+        ],
+      ),
+    );
+  }
+
+  Widget _dot({required bool selected}) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: selected ? 16 : 6,
+      height: 6,
+      margin: const EdgeInsets.symmetric(horizontal: 3),
+      decoration: BoxDecoration(
+        color: selected ? const Color(0xFF0E5A47) : const Color(0xFFD4DBD8),
+        borderRadius: BorderRadius.circular(6),
       ),
     );
   }

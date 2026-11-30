@@ -7,6 +7,7 @@ import '../models/selling_reach.dart';
 import '../screens/home_listing_filter.dart';
 import '../widgets/home_distance_chip.dart';
 import '../screens/legal_screen.dart';
+import '../widgets/kitchen_showcase_card.dart';
 import '../widgets/listing_image.dart';
 import '../widgets/preorder_widgets.dart';
 import 'web_breakpoints.dart';
@@ -268,7 +269,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           const SizedBox(height: 14),
           if (widget.allFiltered.isEmpty)
             _emptyCopy(_emptyMessage())
-          else
+          else if (widget.kitchenSiteMode)
             WebFoodGrid(
               items: widget.allFiltered,
               cartQtyFor: widget.cartQtyFor,
@@ -276,6 +277,16 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
               onRemove: widget.onRemove,
               onOpen: widget.onOpenFood,
               onSeller: (food) => widget.onOpenSeller(sellerFromListing(food)),
+            )
+          else
+            WebKitchenGrid(
+              shelves: kitchensFromListings(
+                widget.allFiltered,
+                searchQuery: widget.searchQuery,
+              ),
+              onOpenDish: widget.onOpenFood,
+              onOpenSeller: (food) =>
+                  widget.onOpenSeller(sellerFromListing(food)),
             ),
         ],
         _huntFooter(),
@@ -468,19 +479,32 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
       padding: const EdgeInsets.only(top: 32),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final preview = webReadyNowPreviewCount(constraints.maxWidth);
+          final kitchenCards = !widget.kitchenSiteMode;
           final items = widget.readyNow;
-          final canToggle = items.length > preview;
+          final shelves = kitchenCards
+              ? kitchensFromListings(items, searchQuery: widget.searchQuery)
+              : const <KitchenShelf>[];
+          final preview = kitchenCards
+              ? webSellerColumnCount(constraints.maxWidth) * 2
+              : webReadyNowPreviewCount(constraints.maxWidth);
+          final count = kitchenCards ? shelves.length : items.length;
+          final canToggle = count > preview;
           final expanded = _readyExpanded && canToggle;
-          final visible =
-              expanded ? items : items.take(preview).toList(growable: false);
+          final visibleItems = expanded
+              ? items
+              : items.take(preview).toList(growable: false);
+          final visibleShelves = expanded
+              ? shelves
+              : shelves.take(preview).toList(growable: false);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               WebSectionHeader(
                 eyebrow: 'Order now',
                 title: 'Ready right now',
-                subtitle: 'Listings you can add to the cart today.',
+                subtitle: kitchenCards
+                    ? 'Kitchens you can order from today.'
+                    : 'Listings you can add to the cart today.',
                 trailing: canToggle
                     ? _SeeAll(
                         key: Key(
@@ -495,15 +519,23 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
                     : null,
               ),
               const SizedBox(height: 14),
-              WebFoodGrid(
-                items: visible,
-                cartQtyFor: widget.cartQtyFor,
-                onAdd: widget.onAdd,
-                onRemove: widget.onRemove,
-                onOpen: widget.onOpenFood,
-                onSeller: (food) =>
-                    widget.onOpenSeller(sellerFromListing(food)),
-              ),
+              if (kitchenCards)
+                WebKitchenGrid(
+                  shelves: visibleShelves,
+                  onOpenDish: widget.onOpenFood,
+                  onOpenSeller: (food) =>
+                      widget.onOpenSeller(sellerFromListing(food)),
+                )
+              else
+                WebFoodGrid(
+                  items: visibleItems,
+                  cartQtyFor: widget.cartQtyFor,
+                  onAdd: widget.onAdd,
+                  onRemove: widget.onRemove,
+                  onOpen: widget.onOpenFood,
+                  onSeller: (food) =>
+                      widget.onOpenSeller(sellerFromListing(food)),
+                ),
             ],
           );
         },
@@ -518,6 +550,10 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     required List<FoodItem> items,
     HomeListingReach? reach,
   }) {
+    final kitchenCards = !widget.kitchenSiteMode;
+    final shelves = kitchenCards
+        ? kitchensFromListings(items, searchQuery: widget.searchQuery)
+        : const <KitchenShelf>[];
     final expanded = reach != null && widget.expandedReach == reach;
     final preview = webIsDesktopWidth(MediaQuery.sizeOf(context).width) ? 8 : 6;
     final fair = previewListingsPerSeller(items);
@@ -525,7 +561,14 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         ? fair
         : fair.take(preview).toList();
     final visible = expanded ? items : collapsed;
-    final canToggle = reach != null && items.length > collapsed.length;
+    final collapsedShelves = shelves.length <= preview
+        ? shelves
+        : shelves.take(preview).toList();
+    final visibleShelves = expanded ? shelves : collapsedShelves;
+    final canToggle = reach != null &&
+        (kitchenCards
+            ? shelves.length > collapsedShelves.length
+            : items.length > collapsed.length);
     return Padding(
       key: key,
       padding: const EdgeInsets.only(top: 32),
@@ -545,14 +588,22 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
                 : null,
           ),
           const SizedBox(height: 14),
-          WebFoodGrid(
-            items: visible,
-            cartQtyFor: widget.cartQtyFor,
-            onAdd: widget.onAdd,
-            onRemove: widget.onRemove,
-            onOpen: widget.onOpenFood,
-            onSeller: (food) => widget.onOpenSeller(sellerFromListing(food)),
-          ),
+          if (kitchenCards)
+            WebKitchenGrid(
+              shelves: visibleShelves,
+              onOpenDish: widget.onOpenFood,
+              onOpenSeller: (food) =>
+                  widget.onOpenSeller(sellerFromListing(food)),
+            )
+          else
+            WebFoodGrid(
+              items: visible,
+              cartQtyFor: widget.cartQtyFor,
+              onAdd: widget.onAdd,
+              onRemove: widget.onRemove,
+              onOpen: widget.onOpenFood,
+              onSeller: (food) => widget.onOpenSeller(sellerFromListing(food)),
+            ),
         ],
       ),
     );

@@ -59,7 +59,6 @@ void main() {
     expect(find.textContaining('Prestige'), findsNothing);
     expect(find.text('Lemon rice'), findsWidgets);
     expect(find.text('Mina'), findsWidgets);
-    expect(find.text('Add'), findsWidgets);
     expect(find.text('IN YOUR SOCIETY'), findsWidgets);
     expect(find.text("Today's kitchen highlights"), findsNothing);
     expect(find.text('Top resident kitchens'), findsOneWidget);
@@ -75,21 +74,26 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     final ready = List<FoodItem>.generate(
-      11,
-      (index) => _food('r$index', 'Ready dish $index'),
+      9,
+      (index) => _food(
+        'r$index',
+        'Ready dish $index',
+        sellerId: 'cook-$index',
+        sellerName: 'Cook $index',
+      ),
     );
     await tester.pumpWidget(MaterialApp(home: _sampleHome(readyNow: ready)));
     await tester.pump();
 
     expect(find.text('Ready dish 0'), findsOneWidget);
-    expect(find.text('Ready dish 9'), findsOneWidget);
-    expect(find.text('Ready dish 10'), findsNothing);
+    expect(find.text('Ready dish 7'), findsOneWidget);
+    expect(find.text('Ready dish 8'), findsNothing);
     expect(find.byKey(const Key('web-ready-see-all')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('web-ready-see-all')));
     await tester.pump();
 
-    expect(find.text('Ready dish 10'), findsOneWidget);
+    expect(find.text('Ready dish 8'), findsOneWidget);
     expect(find.byKey(const Key('web-ready-show-less')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -138,16 +142,10 @@ void main() {
     expect(find.text('Dahi Vada'), findsOneWidget);
     expect(find.text('Paneer Veg Puff'), findsOneWidget);
     expect(find.text('Kachori khankra'), findsOneWidget);
-    expect(find.text('Plain khankra'), findsOneWidget);
+    expect(find.text('Chaska'), findsWidgets);
     expect(find.text('Saffron powder'), findsNothing);
     expect(find.text('Moong Dal'), findsNothing);
-    expect(find.text('See all'), findsWidgets);
-
-    await tester.ensureVisible(find.text('See all').last);
-    await tester.tap(find.text('See all').last);
-    await tester.pump();
-    expect(find.text('Saffron powder'), findsOneWidget);
-    expect(find.text('Moong Dal'), findsOneWidget);
+    expect(find.byKey(const ValueKey('kitchen-shelf-chaska')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -221,6 +219,55 @@ void main() {
     expect(find.text('View menu'), findsNothing);
     expect(find.textContaining('9 listings'), findsNothing);
     expect(find.byType(ImageFiltered), findsOneWidget);
+  });
+
+  testWidgets('resident kitchens stay on one scrolling row', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 600,
+              child: WebSellerGrid(
+                sellers: [
+                  for (var i = 0; i < 4; i++)
+                    Seller(
+                      id: 'cook-$i',
+                      name: 'Cook $i',
+                      block: 'A',
+                      rating: 4,
+                      avatarIcon: Icons.person,
+                      avatarColor: const Color(0xFFE7F2EA),
+                    ),
+                ],
+                detailFor: (seller) => '${seller.name} · 2 listings',
+                onTap: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final list = tester.widget<ListView>(find.byType(ListView));
+    expect(list.scrollDirection, Axis.horizontal);
+    expect(
+      tester.getSize(find.byType(WebSellerCard).first).width,
+      webSellerCardWidth,
+    );
+    expect(find.text('Cook 0'), findsOneWidget);
+    expect(find.text('Cook 3'), findsNothing);
+    expect(find.byKey(const ValueKey('seller-row-next')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('seller-row-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Cook 3'), findsOneWidget);
+    expect(find.byKey(const ValueKey('seller-row-prev')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
 

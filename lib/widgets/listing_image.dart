@@ -13,6 +13,7 @@ class ListingImage extends StatelessWidget {
     this.height,
     this.borderRadius = 16,
     this.iconSize = 36,
+    this.fit = BoxFit.cover,
     this.showTypeBadge = false,
     this.showTriedBadge = false,
   });
@@ -22,6 +23,7 @@ class ListingImage extends StatelessWidget {
   final double? height;
   final double borderRadius;
   final double iconSize;
+  final BoxFit fit;
   final bool showTypeBadge;
   final bool showTriedBadge;
 
@@ -67,7 +69,7 @@ class ListingImage extends StatelessWidget {
                 height: height,
                 cacheWidth: cacheWidth,
                 cacheHeight: cacheHeight,
-                fit: BoxFit.cover,
+                fit: fit,
                 errorBuilder: (_, _, _) => _iconFallback(),
               )
             : resolvedUrl != null
@@ -80,7 +82,7 @@ class ListingImage extends StatelessWidget {
                     height: height,
                     cacheWidth: cacheWidth,
                     cacheHeight: cacheHeight,
-                    fit: BoxFit.cover,
+                    fit: fit,
                     gaplessPlayback: true,
                     // Canvas images stay in the scroll view. HTML image
                     // elements on web sit above the page and swallow taps.
