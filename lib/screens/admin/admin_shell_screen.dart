@@ -415,7 +415,7 @@ class _SideNav extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'SocietyBites Admin',
+              'SocietyEats Admin',
               style: TextStyle(
                 color: Colors.white.withOpacity(0.5),
                 fontSize: 11,

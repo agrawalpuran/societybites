@@ -85,6 +85,17 @@ class _RefreshAwareHttp {
     final response = await _sendRaw(method, url, headers: headers, body: body);
     final wasAuthenticated = headers?.containsKey('Authorization') ?? false;
 
+    if (!wasAuthenticated &&
+        ApiService._isUnauthorizedResponse(response) &&
+        ApiService.endpointRequiresAuth(url)) {
+      await ApiService._invalidateMissingTokenSession();
+      return response;
+    }
+
+    if (wasAuthenticated) {
+      ApiService._tokenlessInvalidationNotified = false;
+    }
+
     if (allowRefresh &&
         wasAuthenticated &&
         ApiService._isUnauthorizedResponse(response)) {
@@ -145,6 +156,7 @@ class TokenExpiredException implements Exception {
 class ApiService {
   static Future<bool>? _refreshInFlight;
   static VoidCallback? onSessionInvalidated;
+  static bool _tokenlessInvalidationNotified = false;
 
   static String get baseUrl {
     const configured = String.fromEnvironment(
@@ -365,6 +377,41 @@ class ApiService {
   static Future<void> _invalidateSession({bool notify = true}) async {
     await SessionService.clear();
     if (notify) onSessionInvalidated?.call();
+  }
+
+  /// Guest and public paths that may return 401 without ending a session.
+  @visibleForTesting
+  static bool endpointRequiresAuth(Uri url) {
+    final path = url.path;
+    if (path.endsWith('/health') || path.endsWith('/ready')) return false;
+    if (path.contains('/webhooks/')) return false;
+    if (path.contains('/public/')) return false;
+    if (path.contains('/listings/guest-kitchens')) return false;
+    if (path.contains('/auth/send-otp')) return false;
+    if (path.contains('/auth/verify-otp')) return false;
+    if (path.contains('/auth/refresh')) return false;
+    if (path.contains('/auth/firebase-login')) return false;
+    if (path.contains('/festival-banners')) return false;
+    if (path.contains('/reviews/listing/')) return false;
+    if (path.endsWith('/settings') || path.endsWith('/settings/')) return false;
+    return true;
+  }
+
+  static Future<void> _invalidateMissingTokenSession() async {
+    if (_tokenlessInvalidationNotified) return;
+    _tokenlessInvalidationNotified = true;
+    await _invalidateSession();
+  }
+
+  @visibleForTesting
+  static Future<void> debugHandleTokenlessUnauthorized(Uri url) {
+    if (!endpointRequiresAuth(url)) return Future.value();
+    return _invalidateMissingTokenSession();
+  }
+
+  @visibleForTesting
+  static void debugResetTokenlessInvalidationGuard() {
+    _tokenlessInvalidationNotified = false;
   }
 
   static Future<Map<String, dynamic>> firebaseLogin(

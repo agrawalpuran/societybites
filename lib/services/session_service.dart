@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,6 +39,12 @@ class SessionService {
   /// Last address list for this signed-in session. Cleared on logout.
   static List<Map<String, dynamic>>? rememberedBuyerAddresses;
   static bool _clearedThisProcess = false;
+  /// True when a secure-storage read threw during the latest warm-up.
+  static bool _authStorageReadFailed = false;
+
+  /// Test seam: pretend the Keystore/Keychain read failed (do not sign out).
+  @visibleForTesting
+  static bool debugSecureReadError = false;
 
   static void _secureBestEffort(Future<dynamic> Function() action) {
     if (_skipSecureStoragePlugin) return;
@@ -51,6 +57,10 @@ class SessionService {
   }
 
   static Future<String?> _secureRead(String key) async {
+    if (debugSecureReadError) {
+      _authStorageReadFailed = true;
+      return null;
+    }
     if (_skipSecureStoragePlugin) return null;
     if (_clearedThisProcess &&
         (key == _jwtKey ? _memoryJwt : _memoryRefresh) == null) {
@@ -61,6 +71,7 @@ class SessionService {
           .read(key: key)
           .timeout(const Duration(seconds: 2));
     } catch (_) {
+      _authStorageReadFailed = true;
       return null;
     }
   }
@@ -252,7 +263,26 @@ class SessionService {
 
   /// Loads Keychain tokens once so later API calls avoid repeated secure reads.
   static Future<void> warmAuthCache() async {
+    _authStorageReadFailed = false;
     await Future.wait([getToken(), getRefreshToken()]);
+  }
+
+  /// True only when both JWT and refresh token are confirmed absent.
+  /// A storage read error must not look like a signed-out user.
+  static bool get confirmedAuthTokensMissing {
+    if (_authStorageReadFailed) return false;
+    final jwtMissing = _memoryJwt == null || _memoryJwt!.isEmpty;
+    final refreshMissing = _memoryRefresh == null || _memoryRefresh!.isEmpty;
+    return jwtMissing && refreshMissing;
+  }
+
+  @visibleForTesting
+  static void debugResetAuthCache() {
+    _memoryJwt = null;
+    _memoryRefresh = null;
+    _clearedThisProcess = false;
+    _authStorageReadFailed = false;
+    debugSecureReadError = false;
   }
 
   static Future<String?> getToken() async {

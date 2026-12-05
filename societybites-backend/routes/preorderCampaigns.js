@@ -43,6 +43,9 @@ const campaignInclude = {
   },
 };
 
+/** Writes stay in the txn; nested seller/society/flat reads happen after commit. */
+const CAMPAIGN_WRITE_TX = { maxWait: 10000, timeout: 15000 };
+
 function pickText(...values) {
   for (const value of values) {
     if (value == null) continue;
@@ -375,8 +378,8 @@ router.post(
       }
     }
 
-    const campaign = await prisma.$transaction(async (tx) => {
-      const created = await tx.preOrderCampaign.create({
+    const created = await prisma.$transaction(async (tx) => {
+      const row = await tx.preOrderCampaign.create({
         data: {
           sellerId: req.user.id,
           societyId: req.user.societyId,
@@ -404,14 +407,16 @@ router.post(
           ? sourcesByListingId.get(String(product.listingId))
           : null;
         await tx.listing.create({
-          data: buildProductData(req.user, created, product, source),
+          data: buildProductData(req.user, row, product, source),
         });
       }
 
-      return tx.preOrderCampaign.findUnique({
-        where: { id: created.id },
-        include: campaignInclude,
-      });
+      return row;
+    }, CAMPAIGN_WRITE_TX);
+
+    const campaign = await prisma.preOrderCampaign.findUnique({
+      where: { id: created.id },
+      include: campaignInclude,
     });
 
     res
@@ -533,7 +538,7 @@ router.patch(
       }
     }
 
-    const campaign = await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
       await tx.preOrderCampaign.update({
         where: { id: existing.id },
         data,
@@ -550,11 +555,11 @@ router.patch(
           });
         }
       }
+    }, CAMPAIGN_WRITE_TX);
 
-      return tx.preOrderCampaign.findUnique({
-        where: { id: existing.id },
-        include: campaignInclude,
-      });
+    const campaign = await prisma.preOrderCampaign.findUnique({
+      where: { id: existing.id },
+      include: campaignInclude,
     });
 
     res.json(await serializeCampaignWithProducts(campaign, req.user.id));

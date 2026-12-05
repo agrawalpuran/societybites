@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../web/web_page_frame.dart';
+import '../widgets/app_header.dart' show kAppDisplayName;
 
 import '../models/nearby_seller.dart';
 import '../services/api_service.dart';
@@ -205,7 +206,7 @@ class ExploreNearbyScreenState extends State<ExploreNearbyScreen> {
       title: unavailable ? 'Nearby unavailable' : 'No nearby sellers yet',
       message: unavailable
           ? 'We need your society location to show nearby home cooks.'
-          : 'We\'re growing SocietyBites in your area. Neighboring cooks appear here only if they choose Nearby selling.',
+          : 'We\'re growing $kAppDisplayName in your area. Neighboring cooks appear here only if they choose Nearby selling.',
       action: FilledButton(
         onPressed: _startSelling,
         style: FilledButton.styleFrom(

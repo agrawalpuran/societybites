@@ -635,7 +635,7 @@ class ProfileScreenState extends State<ProfileScreen> {
     if (_phone != null && _phone!.length >= 4) {
       return 'Member ••••${_phone!.substring(_phone!.length - 4)}';
     }
-    return 'SocietyBites Member';
+    return '$kAppDisplayName Member';
   }
 
   String get _roleLabel {
@@ -1428,11 +1428,11 @@ class ProfileScreenState extends State<ProfileScreen> {
   String get _sellerFssaiComplianceMessage {
     switch (_fssaiStatus) {
       case 'UNDER_REVIEW':
-        return 'Your FSSAI registration has been submitted. Buyers cannot order until SocietyBites approves it.';
+        return 'Your FSSAI registration has been submitted. Buyers cannot order until $kAppDisplayName approves it.';
       case 'REJECTED':
-        return 'Update your FSSAI registration to continue selling on SocietyBites.';
+        return 'Update your FSSAI registration to continue selling on $kAppDisplayName.';
       default:
-        return 'Complete your FSSAI registration to continue selling on SocietyBites.';
+        return 'Complete your FSSAI registration to continue selling on $kAppDisplayName.';
     }
   }
 
@@ -2184,7 +2184,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
-          'SocietyBites',
+          'SocietyEats',
           style: TextStyle(
             fontWeight: FontWeight.w800,
             color: Color(0xFF0E5A47),

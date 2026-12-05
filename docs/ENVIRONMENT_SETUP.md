@@ -141,6 +141,7 @@ Names and purpose only. Required means the feature fails without them. The proce
 |---|---|---|
 | `DATABASE_URL` | Yes, for any real API call | Runtime Postgres |
 | `DIRECT_URL` | Yes, for migrate | Prisma direct connection |
+| `ORDER_TX_TIMEOUT_MS` | No | Prisma interactive transaction timeout for order create (ms). Default `5000`. Raise locally on slow links only; leave unset in production |
 | `JWT_SECRET` | Yes | Signs access tokens |
 | `JWT_EXPIRY` | No | Firebase-login JWT lifetime. Example `7d` |
 | `ACCESS_TOKEN_EXPIRY` | No | 2Factor access JWT. Example `15m` |
@@ -158,6 +159,8 @@ Names and purpose only. Required means the feature fails without them. The proce
 | `WHATSAPP_TIMEOUT_MS` | No | |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | No | Used by the status script |
 | `WHATSAPP_TEMPLATE_NAME`, `WHATSAPP_TEMPLATE_READY`, `WHATSAPP_TEMPLATE_COMPLETED`, `WHATSAPP_TEMPLATE_LANGUAGE` | No | Template names. Buyer ready and completed sends are skipped when unset |
+| `WHATSAPP_VERIFY_TOKEN` | Yes only if Meta webhook GET verify is used | Compared to `hub.verify_token`. Do not commit the value |
+| `WHATSAPP_APP_SECRET` | Yes only if Meta webhook POST is used | HMAC key for `X-Hub-Signature-256`. Do not commit the value |
 | `CASHFREE_CLIENT_ID`, `CASHFREE_CLIENT_SECRET` | Yes only if provider is Cashfree | Gateway |
 | `CASHFREE_ENV` | No | `sandbox` until set to `production` |
 | `PROROUTING_API_KEY`, `PROROUTING_BASE_URL` | Yes only if `delivery_provider` is `prorouting` | Partner delivery POC. Missing env keeps today's path |

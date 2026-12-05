@@ -7,6 +7,7 @@ const prisma = require("./lib/prisma");
 const logger = require("./lib/logger");
 const { setupSeedImages, UPLOADS_DIR, SEED_DIR } = require("./lib/setupSeedImages");
 const { isObjectStorageConfigured } = require("./lib/objectStorage");
+const { logWhatsAppBootConfig } = require("./lib/whatsappCloud");
 const { rateLimit } = require("./middleware/rateLimit");
 const authRoutes = require("./routes/auth");
 const societyRoutes = require("./routes/societies");
@@ -45,7 +46,11 @@ app.use(
   express.json({
     limit: "8mb",
     verify: (req, _res, buf) => {
-      if (String(req.originalUrl || "").startsWith("/webhooks/cashfree")) {
+      const url = String(req.originalUrl || "");
+      if (
+        url.startsWith("/webhooks/cashfree") ||
+        url.startsWith("/webhooks/whatsapp")
+      ) {
         req.rawBody = buf.toString("utf8");
       }
     },
@@ -123,6 +128,7 @@ app.use("/orders", orderRoutes);
 app.use("/payments", paymentRoutes);
 app.use("/webhooks", require("./routes/paymentWebhooks"));
 app.use("/webhooks", require("./routes/deliveryWebhooks"));
+app.use("/webhooks", require("./routes/whatsappWebhooks"));
 app.use("/reviews", reviewRoutes);
 app.use("/media", mediaRoutes);
 app.use("/admin", adminRoutes);
@@ -186,6 +192,9 @@ const server = app.listen(PORT, () => {
       ? "Listing images use Supabase Storage"
       : "Listing images are not configured — set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY"
   );
+  try {
+    logWhatsAppBootConfig();
+  } catch (_) {}
 });
 
 let shuttingDown = false;

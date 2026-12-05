@@ -8,7 +8,6 @@ const listingRoutes = require("../routes/listings");
 const campaignRoutes = require("../routes/preorderCampaigns");
 
 const BUYER_PHONE = "+919845154070";
-const OTHER_SOCIETY_ID = "brigade-gateway";
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -51,18 +50,29 @@ function jsonRequest(server, { method, path, token, body }) {
   });
 }
 
+async function createOtherSociety() {
+  return prisma.society.create({
+    data: {
+      name: `Scoping Other ${Date.now()}`,
+      city: "Scoping Ville",
+      inviteCode: `SC${Math.random().toString(36).slice(2, 10)}`,
+      latitude: 28.6139,
+      longitude: 77.209,
+    },
+  });
+}
+
 async function main() {
   const buyer = await prisma.user.findUnique({ where: { phone: BUYER_PHONE } });
   assert(buyer && buyer.societyId, "Seed buyer with a society must exist");
+
+  const otherSociety = await createOtherSociety();
+  const otherSocietyId = otherSociety.id;
+  const createdOtherSociety = true;
   assert(
-    buyer.societyId !== OTHER_SOCIETY_ID,
+    otherSocietyId !== buyer.societyId,
     "Seed buyer must not belong to the other test society"
   );
-
-  const otherSociety = await prisma.society.findUnique({
-    where: { id: OTHER_SOCIETY_ID },
-  });
-  assert(otherSociety, `Society ${OTHER_SOCIETY_ID} must exist from seed`);
 
   const buyerToken = signToken(buyer);
   const created = { listingIds: [], userIds: [] };
@@ -87,20 +97,30 @@ async function main() {
   try {
     const unauthListings = await jsonRequest(server, {
       method: "GET",
-      path: `/listings?societyId=${encodeURIComponent(OTHER_SOCIETY_ID)}`,
+      path: `/listings?societyId=${encodeURIComponent(otherSocietyId)}`,
     });
     assert(unauthListings.status === 401, "unauthenticated listings GET must be 401");
 
     const unauthCampaigns = await jsonRequest(server, {
       method: "GET",
-      path: `/preorder-campaigns?societyId=${encodeURIComponent(OTHER_SOCIETY_ID)}`,
+      path: `/preorder-campaigns?societyId=${encodeURIComponent(otherSocietyId)}`,
     });
     assert(unauthCampaigns.status === 401, "unauthenticated campaign GET must be 401");
 
+    const otherSeller = await prisma.user.create({
+      data: {
+        phone: `+9198${String(Date.now()).slice(-8)}`,
+        name: "Scoping Other Seller",
+        role: "seller",
+        societyId: otherSocietyId,
+      },
+    });
+    created.userIds.push(otherSeller.id);
+
     const otherListing = await prisma.listing.create({
       data: {
-        sellerId: buyer.id,
-        societyId: OTHER_SOCIETY_ID,
+        sellerId: otherSeller.id,
+        societyId: otherSocietyId,
         name: `Other-society catalog ${Date.now()}`,
         price: 99,
         quantity: 1,
@@ -111,7 +131,7 @@ async function main() {
 
     const listings = await jsonRequest(server, {
       method: "GET",
-      path: `/listings?societyId=${encodeURIComponent(OTHER_SOCIETY_ID)}`,
+      path: `/listings?societyId=${encodeURIComponent(otherSocietyId)}`,
       token: buyerToken,
     });
     assert(listings.status === 200, `authenticated listings GET failed: ${listings.status}`);
@@ -133,7 +153,7 @@ async function main() {
 
     const campaigns = await jsonRequest(server, {
       method: "GET",
-      path: `/preorder-campaigns?societyId=${encodeURIComponent(OTHER_SOCIETY_ID)}`,
+      path: `/preorder-campaigns?societyId=${encodeURIComponent(otherSocietyId)}`,
       token: buyerToken,
     });
     assert(campaigns.status === 200, "authenticated campaign GET failed");
@@ -143,7 +163,7 @@ async function main() {
       method: "PATCH",
       path: "/auth/me/profile",
       token: buyerToken,
-      body: { societyId: OTHER_SOCIETY_ID },
+      body: { societyId: otherSocietyId },
     });
     assert(patched.status === 200, "profile patch should still succeed for other fields");
     const refreshed = await prisma.user.findUnique({ where: { id: buyer.id } });
@@ -172,6 +192,9 @@ async function main() {
   } finally {
     await prisma.listing.deleteMany({ where: { id: { in: created.listingIds } } });
     await prisma.user.deleteMany({ where: { id: { in: created.userIds } } });
+    if (createdOtherSociety) {
+      await prisma.society.deleteMany({ where: { id: otherSocietyId } });
+    }
     await new Promise((resolve) => server.close(resolve));
   }
 }

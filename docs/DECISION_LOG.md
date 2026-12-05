@@ -45,6 +45,13 @@ Each entry says whether the decision is confirmed in code, only discussed, or su
 - **Status:** Confirmed in `lib/whatsappCloud.js` and the order create path. Meta verification history is not re-proven here.
 - **Can it change:** The isolation rule should not be changed. The vendor can change if the owner approves, and the new vendor must keep the same failure boundary.
 
+### WhatsApp delivery statuses are logs only
+
+- **Decision:** `GET/POST /webhooks/whatsapp` verifies Meta's handshake and `X-Hub-Signature-256`, answers 200 quickly, and logs `sent` / `delivered` / `read` / `failed` with message id, status, and Meta error code. There is no new table.
+- **Reason:** Delivery diagnostics without a schema change or a second vendor.
+- **Status:** Confirmed in `lib/whatsappWebhook.js` and `routes/whatsappWebhooks.js`. Persistence was not added.
+- **Can it change:** Yes, if the owner asks for a table. Do not add a vendor for this.
+
 ### Phone OTP with a backend JWT
 
 - **Decision:** The default app build uses 2Factor SMS, a short access JWT, and a rotating refresh token. Firebase phone auth remains available when the app is compiled with `AUTH_PROVIDER=firebase`, and it still exchanges a Firebase ID token for a backend JWT.

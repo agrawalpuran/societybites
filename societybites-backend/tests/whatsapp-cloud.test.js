@@ -15,6 +15,8 @@ const {
   graphMessagesUrl,
   toWhatsAppRecipient,
   readConfig,
+  skipReasonForPhone,
+  logWhatsAppBootConfig,
 } = require("../lib/whatsappCloud");
 const notifications = require("../utils/notifications");
 
@@ -181,8 +183,12 @@ async function main() {
     env: creds,
     fetch: badPhoneFetch,
   });
-  assert(badPhone.reason === "no_phone", "invalid phone skips");
+  assert(badPhone.reason === "invalid_phone", "invalid phone skips");
   assert(badPhoneFetch.calls.length === 0, "invalid phone makes zero API calls");
+  assert(skipReasonForPhone(null) === "no_phone", "missing phone is no_phone");
+  assert(skipReasonForPhone("") === "no_phone", "empty phone is no_phone");
+  assert(skipReasonForPhone("123") === "invalid_phone", "bad digits are invalid_phone");
+  assert(skipReasonForPhone("+919901844776") === null, "valid phone has no skip");
 
   assert(toWhatsAppRecipient("+919901844776") === "919901844776", "E.164 to Graph to");
   assert(toWhatsAppRecipient("9901844776") === "919901844776", "10-digit to Graph to");
@@ -490,7 +496,7 @@ async function main() {
       fetch: badPhoneNew,
     }
   );
-  assert(badPhoneOrder.reason === "no_phone", "invalid seller phone skips new template");
+  assert(badPhoneOrder.reason === "invalid_phone", "invalid seller phone skips new template");
   assert(badPhoneNew.calls.length === 0, "invalid phone makes zero new-template calls");
 
   const orderErrorFetch = mockFetch({
@@ -507,6 +513,96 @@ async function main() {
     orderApiError.sent === false && orderApiError.reason === "error",
     "new template API failure contained"
   );
+  assert(orderErrorFetch.calls.length === 1, "Meta 4xx is not retried");
+
+  const metaNoRetryFetch = mockFetch({
+    ok: false,
+    status: 400,
+    body: { error: { message: "(#132001) Template name does not exist", code: 132001 } },
+  });
+  await sendWhatsAppOrderNotification(orderNotificationOrder(), {
+    isEnabled: async () => true,
+    env: orderEnv,
+    fetch: metaNoRetryFetch,
+  });
+  assert(metaNoRetryFetch.calls.length === 1, "Meta #132001 is not retried");
+
+  // Failure logs name the template, language, and Meta code. They never carry
+  // the token or the seller phone.
+  async function captureErrorLogs(run) {
+    const original = console.error;
+    const lines = [];
+    console.error = (line) => lines.push(String(line));
+    try {
+      await run();
+    } finally {
+      console.error = original;
+    }
+    return lines.map((line) => JSON.parse(line));
+  }
+
+  const metaFetch = mockFetch({
+    ok: false,
+    status: 400,
+    body: {
+      error: {
+        message: "(#132001) Template name does not exist in the translation",
+        code: 132001,
+        error_subcode: 2494073,
+        fbtrace_id: "trace-abc",
+      },
+    },
+  });
+  const metaLogs = await captureErrorLogs(() =>
+    sendWhatsAppOrderNotification(orderNotificationOrder(), {
+      isEnabled: async () => true,
+      env: orderEnv,
+      fetch: metaFetch,
+    })
+  );
+  assert(metaLogs.length === 1, "one error log for a Meta rejection");
+  assert(
+    metaLogs[0].data &&
+      metaLogs[0].data.metaCode === 132001 &&
+      metaLogs[0].data.metaSubcode === 2494073 &&
+      metaLogs[0].data.fbtraceId === "trace-abc" &&
+      metaLogs[0].data.statusCode === 400 &&
+      metaLogs[0].data.template === orderEnv.WHATSAPP_TEMPLATE_NAME &&
+      metaLogs[0].data.language === TEMPLATE_LANGUAGE &&
+      metaLogs[0].data.orderNumber === "SE-100001",
+    "Meta rejection log carries code, template, language, and order number"
+  );
+  const metaLogText = JSON.stringify(metaLogs[0]);
+  assert(
+    !metaLogText.includes(orderEnv.WHATSAPP_TOKEN) &&
+      !metaLogText.includes("9901844776"),
+    "failure log has no token or seller phone"
+  );
+
+  let networkCalls = 0;
+  const networkFetch = async () => {
+    networkCalls += 1;
+    const err = new TypeError("fetch failed");
+    err.cause = Object.assign(new Error("getaddrinfo ENOTFOUND graph.facebook.com"), {
+      code: "ENOTFOUND",
+    });
+    throw err;
+  };
+  const networkLogs = await captureErrorLogs(() =>
+    sendWhatsAppOrderNotification(orderNotificationOrder(), {
+      isEnabled: async () => true,
+      env: orderEnv,
+      fetch: networkFetch,
+    })
+  );
+  assert(
+    networkLogs.length === 1 &&
+      networkLogs[0].message === "new_order: fetch failed" &&
+      networkLogs[0].data.causeCode === "ENOTFOUND" &&
+      networkLogs[0].data.template === orderEnv.WHATSAPP_TEMPLATE_NAME,
+    "network failure log shows the underlying cause code"
+  );
+  assert(networkCalls === 2, "ENOTFOUND is retried once");
 
   const errorFetch = mockFetch({
     ok: false,
@@ -653,6 +749,49 @@ async function main() {
   assert(
     typeof notifications.flushNotification === "function",
     "FCM flushNotification export unchanged"
+  );
+
+  const bootLogs = [];
+  const bootWarns = [];
+  const bootLogger = {
+    info: (_c, message, data) => bootLogs.push({ message, data }),
+    warn: (_c, message, data) => bootWarns.push({ message, data }),
+  };
+  const secretToken = "boot-secret-token-value";
+  logWhatsAppBootConfig(
+    {
+      WHATSAPP_TOKEN: secretToken,
+      WHATSAPP_PHONE_NUMBER_ID: "phone-id-value",
+      WHATSAPP_TEMPLATE_NAME: "se_new_order_notification",
+    },
+    bootLogger
+  );
+  assert(bootLogs.length === 1, "boot logs once");
+  assert(bootLogs[0].data.WHATSAPP_TOKEN === "set", "token presence is set");
+  assert(
+    bootLogs[0].data.WHATSAPP_PHONE_NUMBER_ID === "set",
+    "phone number id presence is set"
+  );
+  assert(
+    bootLogs[0].data.WHATSAPP_TEMPLATE_READY === "missing",
+    "unset ready template is missing"
+  );
+  assert(
+    bootLogs[0].data.WHATSAPP_TEMPLATE_COMPLETED === "missing",
+    "unset completed template is missing"
+  );
+  const bootText = JSON.stringify(bootLogs) + JSON.stringify(bootWarns);
+  assert(!bootText.includes(secretToken), "boot log never prints token value");
+  assert(!bootText.includes("phone-id-value"), "boot log never prints phone id");
+  assert(
+    bootWarns.some((row) => String(row.message).includes("WHATSAPP_TEMPLATE_READY")),
+    "warns when ready template is unset"
+  );
+  assert(
+    bootWarns.some((row) =>
+      String(row.message).includes("WHATSAPP_TEMPLATE_COMPLETED")
+    ),
+    "warns when completed template is unset"
   );
 
   console.log("whatsapp-cloud.test.js passed");

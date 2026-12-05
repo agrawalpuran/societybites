@@ -12,6 +12,7 @@ import 'api_service.dart';
 import 'order_push_coordinator.dart';
 import '../screens/main_shell_screen.dart';
 import '../widgets/seller_incoming_order_alert.dart';
+import '../widgets/app_header.dart' show kAppDisplayName;
 
 /// Top-level background handler (must be a top-level or static function).
 @pragma('vm:entry-point')
@@ -289,7 +290,7 @@ class PushNotificationService {
     RemoteMessage message,
   ) async {
     if (kIsWeb || !Platform.isAndroid) return;
-    final title = message.notification?.title ?? 'SocietyBites';
+    final title = message.notification?.title ?? kAppDisplayName;
     final body = message.notification?.body ?? '';
     if (body.isEmpty && message.notification?.title == null) return;
     final type = message.data['notificationType']?.toString() ?? '';

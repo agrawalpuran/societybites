@@ -37,7 +37,7 @@ class MainActivity : FlutterActivity() {
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "show" -> {
-                        val title = call.argument<String>("title") ?: "SocietyBites"
+                        val title = call.argument<String>("title") ?: "SocietyEats"
                         val body = call.argument<String>("body") ?: ""
                         val urgent = call.argument<Boolean>("urgent") == true
                         val orderId = call.argument<String>("orderId")
@@ -155,7 +155,7 @@ class MainActivity : FlutterActivity() {
             "Order updates",
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "SocietyBites order and message alerts"
+            description = "SocietyEats order and message alerts"
             enableVibration(true)
         }
         manager.createNotificationChannel(orders)

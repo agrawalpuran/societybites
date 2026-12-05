@@ -240,11 +240,96 @@ async function fetchWithTimeout(fetchFn, url, options, ms) {
   }
 }
 
+const TRANSIENT_CAUSE_CODES = new Set([
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "ENOTFOUND",
+  "ECONNREFUSED",
+  "EAI_AGAIN",
+]);
+
+const META_NO_RETRY_CODES = new Set([132001, 132000, 131042]);
+
+function causeCodeFromError(err) {
+  if (err && err.code) return String(err.code);
+  const cause = err && err.cause;
+  if (cause && typeof cause === "object" && cause.code) return String(cause.code);
+  return "";
+}
+
+function isMetaClientError(err, statusCode) {
+  if (statusCode >= 400 && statusCode < 500 && statusCode !== 429) return true;
+  if (err && META_NO_RETRY_CODES.has(Number(err.metaCode))) return true;
+  return false;
+}
+
 function isTransientWhatsAppError(err, statusCode) {
+  if (isMetaClientError(err, statusCode)) return false;
   if (err && err.name === "AbortError") return true;
   if (statusCode === 429) return true;
   if (statusCode >= 500 && statusCode <= 599) return true;
+  const causeCode = causeCodeFromError(err);
+  if (TRANSIENT_CAUSE_CODES.has(causeCode)) return true;
+  const message = String((err && err.message) || "");
+  if (/ECONNRESET|ETIMEDOUT|ENOTFOUND/.test(message)) return true;
   return false;
+}
+
+function skipReasonForPhone(raw) {
+  if (raw == null) return "no_phone";
+  const trimmed = String(raw).trim();
+  if (!trimmed) return "no_phone";
+  if (!toWhatsAppRecipient(trimmed)) return "invalid_phone";
+  return null;
+}
+
+function logWhatsAppBootConfig(env, log) {
+  const source = env || process.env;
+  const write = log || logger;
+  const presence = (value) => (String(value || "").trim() ? "set" : "missing");
+  write.info("whatsapp", "boot config", {
+    WHATSAPP_TOKEN: presence(source.WHATSAPP_TOKEN),
+    WHATSAPP_PHONE_NUMBER_ID: presence(source.WHATSAPP_PHONE_NUMBER_ID),
+    WHATSAPP_TEMPLATE_NAME: presence(source.WHATSAPP_TEMPLATE_NAME),
+    WHATSAPP_TEMPLATE_LANGUAGE: presence(source.WHATSAPP_TEMPLATE_LANGUAGE),
+    WHATSAPP_TEMPLATE_READY: presence(source.WHATSAPP_TEMPLATE_READY),
+    WHATSAPP_TEMPLATE_COMPLETED: presence(source.WHATSAPP_TEMPLATE_COMPLETED),
+  });
+  if (!String(source.WHATSAPP_TEMPLATE_READY || "").trim()) {
+    write.warn(
+      "whatsapp",
+      "WHATSAPP_TEMPLATE_READY is unset (no fallback)"
+    );
+  }
+  if (!String(source.WHATSAPP_TEMPLATE_COMPLETED || "").trim()) {
+    write.warn(
+      "whatsapp",
+      "WHATSAPP_TEMPLATE_COMPLETED is unset (no fallback)"
+    );
+  }
+}
+
+/**
+ * Fields that explain a failed send without exposing the token or a phone
+ * number. Used only for log context.
+ */
+function diagnosticsFromError(err) {
+  if (!err || typeof err !== "object") return {};
+  const out = {};
+  if (err.template) out.template = err.template;
+  if (err.language) out.language = err.language;
+  if (err.statusCode != null) out.statusCode = err.statusCode;
+  if (err.metaCode != null) out.metaCode = err.metaCode;
+  if (err.metaSubcode != null) out.metaSubcode = err.metaSubcode;
+  if (err.fbtraceId) out.fbtraceId = err.fbtraceId;
+  // Node's fetch hides the real network reason in err.cause
+  // (ENOTFOUND, ETIMEDOUT, ECONNRESET, certificate errors).
+  const cause = err.cause;
+  if (cause && typeof cause === "object") {
+    if (cause.code) out.causeCode = String(cause.code);
+    if (cause.message) out.causeMessage = String(cause.message);
+  }
+  return out;
 }
 
 async function postTemplateOnce(config, to, deps, parameters) {
@@ -252,25 +337,34 @@ async function postTemplateOnce(config, to, deps, parameters) {
   if (typeof fetchFn !== "function") {
     throw new Error("fetch is not available");
   }
-  const response = await fetchWithTimeout(
-    fetchFn,
-    graphMessagesUrl(config),
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${config.token}`,
-        "Content-Type": "application/json",
+  let response;
+  try {
+    response = await fetchWithTimeout(
+      fetchFn,
+      graphMessagesUrl(config),
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${config.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(
+          templatePayload(to, {
+            templateName: config.templateName,
+            language: config.templateLanguage,
+            parameters,
+          })
+        ),
       },
-      body: JSON.stringify(
-        templatePayload(to, {
-          templateName: config.templateName,
-          language: config.templateLanguage,
-          parameters,
-        })
-      ),
-    },
-    config.timeoutMs
-  );
+      config.timeoutMs
+    );
+  } catch (err) {
+    if (err && typeof err === "object") {
+      err.template = config.templateName;
+      err.language = config.templateLanguage;
+    }
+    throw err;
+  }
 
   let body = null;
   try {
@@ -280,10 +374,17 @@ async function postTemplateOnce(config, to, deps, parameters) {
   }
 
   if (!response.ok) {
-    const apiMessage =
-      (body && body.error && body.error.message) || `HTTP ${response.status}`;
+    const apiError = (body && body.error) || null;
+    const apiMessage = (apiError && apiError.message) || `HTTP ${response.status}`;
     const err = new Error(apiMessage);
     err.statusCode = response.status;
+    err.template = config.templateName;
+    err.language = config.templateLanguage;
+    if (apiError) {
+      if (apiError.code != null) err.metaCode = apiError.code;
+      if (apiError.error_subcode != null) err.metaSubcode = apiError.error_subcode;
+      if (apiError.fbtrace_id) err.fbtraceId = String(apiError.fbtrace_id);
+    }
     throw err;
   }
 
@@ -302,6 +403,7 @@ async function postTemplate(config, to, deps, parameters) {
       if (!retryable || attempt >= maxAttempts) throw err;
       logger.warn("whatsapp", `Graph send retry ${attempt}/${maxAttempts - 1}`, {
         error: err.message,
+        ...diagnosticsFromError(err),
       });
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
@@ -315,7 +417,11 @@ function sendWhatsAppSafely(inner, order, kind) {
     .catch((err) => {
       logger.error(
         "whatsapp",
-        `${kind}: ${err && err.message ? err.message : String(err)}`
+        `${kind}: ${err && err.message ? err.message : String(err)}`,
+        {
+          orderNumber: order && order.orderNumber,
+          ...diagnosticsFromError(err),
+        }
       );
       return { sent: false, reason: "error" };
     });
@@ -344,11 +450,13 @@ async function sendWhatsAppTemplatedMessage(order, options, deps) {
     return { sent: false, reason: "unconfigured" };
   }
 
-  const recipient = toWhatsAppRecipient(options.recipientPhone(order));
-  if (!recipient) {
-    logWhatsAppSkipped(options.logKind || "status", order, "no_phone");
-    return { sent: false, reason: "no_phone" };
+  const rawPhone = options.recipientPhone(order);
+  const phoneSkip = skipReasonForPhone(rawPhone);
+  if (phoneSkip) {
+    logWhatsAppSkipped(options.logKind || "status", order, phoneSkip);
+    return { sent: false, reason: phoneSkip };
   }
+  const recipient = toWhatsAppRecipient(rawPhone);
 
   const parameters = options.buildParameters(order);
   if (!parameters) {
@@ -401,11 +509,13 @@ async function sendWhatsAppOrderNotificationInner(order, deps) {
     return { sent: false, reason: "unconfigured" };
   }
 
-  const recipient = toWhatsAppRecipient(sellerPhoneFromOrder(order));
-  if (!recipient) {
-    logWhatsAppSkipped("new_order", order, "no_phone");
-    return { sent: false, reason: "no_phone" };
+  const rawPhone = sellerPhoneFromOrder(order);
+  const phoneSkip = skipReasonForPhone(rawPhone);
+  if (phoneSkip) {
+    logWhatsAppSkipped("new_order", order, phoneSkip);
+    return { sent: false, reason: phoneSkip };
   }
+  const recipient = toWhatsAppRecipient(rawPhone);
 
   let parameters;
   if (isOrderTemplateName(config.templateName)) {
@@ -491,4 +601,7 @@ module.exports = {
   templatePayload,
   orderTemplateParameters,
   buyerOrderTemplateParameters,
+  isTransientWhatsAppError,
+  skipReasonForPhone,
+  logWhatsAppBootConfig,
 };

@@ -305,7 +305,7 @@ function placeMatchesLaunchCity(place, config = getLaunchCityConfig()) {
 function launchCityUnavailableError(config = getLaunchCityConfig()) {
   return httpError(
     400,
-    `This society is not currently available in SocietyBites. We are currently available in ${config.city}.`,
+    `This society is not currently available in SocietyEats. We are currently available in ${config.city}.`,
     "LAUNCH_CITY_UNAVAILABLE"
   );
 }

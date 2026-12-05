@@ -320,7 +320,7 @@ class FoodItem {
     if (!sellerAcceptingOrders) {
       if (blockedBySellerFssai) {
         return '$sellerName is not taking orders until FSSAI registration is '
-            'approved by SocietyBites.';
+            'approved by SocietyEats.';
       }
       final reason = sellerOrderBlockReason?.trim();
       if (reason != null && reason.isNotEmpty) {

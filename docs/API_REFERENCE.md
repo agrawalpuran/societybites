@@ -173,6 +173,8 @@ Webhook, file `routes/paymentWebhooks.js`:
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | POST | `/webhooks/cashfree` | Cashfree signature | Headers `x-webhook-timestamp` and `x-webhook-signature`. 401 `Invalid signature` when verification fails |
+| GET | `/webhooks/whatsapp` | Meta verify token | Query `hub.mode`, `hub.verify_token`, `hub.challenge`. Compare token to `WHATSAPP_VERIFY_TOKEN`. 200 with the challenge, or 403 |
+| POST | `/webhooks/whatsapp` | `X-Hub-Signature-256` | HMAC-SHA256 of the raw body with `WHATSAPP_APP_SECRET`. 401 `Invalid signature` when verification fails. 200 immediately; statuses are logged (message id, status, Meta error code). No schema write |
 
 ## Reviews, media, devices, issues, coupons, FSSAI, staff, banners, public
 

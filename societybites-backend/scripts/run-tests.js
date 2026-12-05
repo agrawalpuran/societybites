@@ -32,6 +32,7 @@ const UNIT = [
   "notifications-payload",
   "marketing-push",
   "whatsapp-cloud",
+  "whatsapp-webhook",
   "upi-account-type",
   "delivery-prorouting",
 ];

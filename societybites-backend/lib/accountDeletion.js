@@ -2,6 +2,9 @@ const prisma = require("./prisma");
 
 const ANONYMIZED_PHONE_PREFIX = "deleted_";
 
+/** Remote UAT can exceed Prisma's 5s interactive default across these writes. */
+const ACCOUNT_DELETE_TX = { maxWait: 10000, timeout: 15000 };
+
 /** Accounts anonymized for privacy; row kept for order/listing FK history. */
 function isAnonymizedDeletedUser(user) {
   if (!user) return true;
@@ -99,7 +102,7 @@ async function deleteAuthenticatedAccount(userId) {
     });
 
     return { alreadyDeleted: false, userId };
-  });
+  }, ACCOUNT_DELETE_TX);
 }
 
 module.exports = {

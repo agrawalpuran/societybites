@@ -9,13 +9,20 @@ import '../services/auth_config.dart';
 import '../services/serving_city_label.dart';
 import '../web/web_auth_aside.dart';
 import '../web/web_breakpoints.dart';
+import '../models/legal_documents.dart';
 import '../web/web_footer.dart';
 import '../widgets/app_header.dart';
+import 'help_center_screen.dart';
+import 'legal_screen.dart';
 
 bool get _isIosLayout => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.debugForceWebLayout = false});
+
+  /// Test seam so widget tests can exercise the web footer without kIsWeb.
+  @visibleForTesting
+  final bool debugForceWebLayout;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -25,7 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final FocusNode _phoneFocusNode = FocusNode();
   final FocusNode _sendOtpFocusNode = FocusNode();
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  FirebaseAuth get _auth => FirebaseAuth.instance;
   bool _isSendingOtp = false;
   String _servingLabel = currentServingCity;
 
@@ -288,7 +295,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb) {
+    if (kIsWeb || widget.debugForceWebLayout) {
       return _buildWebLogin();
     }
 
@@ -737,6 +744,37 @@ class _HexagonClipper extends CustomClipper<Path> {
 class _FooterLinks extends StatelessWidget {
   const _FooterLinks();
 
+  void _openTerms(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const LegalScreen(
+          title: 'Terms of Service',
+          content: kTermsOfServiceBody,
+        ),
+      ),
+    );
+  }
+
+  void _openPrivacy(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const LegalScreen(
+          title: 'Privacy Policy',
+          content: kPrivacyPolicyBody,
+        ),
+      ),
+    );
+  }
+
+  void _openHelp(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const HelpCenterScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isIos = _isIosLayout;
@@ -744,14 +782,29 @@ class _FooterLinks extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: isIos ? 16 : 26),
       child: Column(
         children: [
-          const Wrap(
+          Wrap(
             alignment: WrapAlignment.center,
             spacing: 16,
             runSpacing: 6,
             children: [
-              _FooterLinkText(text: 'Terms of Service'),
-              _FooterLinkText(text: 'Privacy Policy'),
-              _FooterLinkText(text: 'Help Center'),
+              _FooterLinkText(
+                text: 'Terms of Service',
+                semanticLabel: 'Terms of Service',
+                widgetKey: const ValueKey('login-footer-terms'),
+                onTap: () => _openTerms(context),
+              ),
+              _FooterLinkText(
+                text: 'Privacy Policy',
+                semanticLabel: 'Privacy Policy',
+                widgetKey: const ValueKey('login-footer-privacy'),
+                onTap: () => _openPrivacy(context),
+              ),
+              _FooterLinkText(
+                text: 'Help Center',
+                semanticLabel: 'Help Center',
+                widgetKey: const ValueKey('login-footer-help'),
+                onTap: () => _openHelp(context),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -763,18 +816,40 @@ class _FooterLinks extends StatelessWidget {
 }
 
 class _FooterLinkText extends StatelessWidget {
-  const _FooterLinkText({required this.text});
+  const _FooterLinkText({
+    required this.text,
+    required this.semanticLabel,
+    required this.widgetKey,
+    required this.onTap,
+  });
 
   final String text;
+  final String semanticLabel;
+  final Key widgetKey;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        color: Color(0xFF5E6A67),
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: InkWell(
+        key: widgetKey,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Align(
+            alignment: Alignment.center,
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: Color(0xFF5E6A67),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

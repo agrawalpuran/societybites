@@ -268,7 +268,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('No nearby sellers yet'), findsOneWidget);
-    expect(find.textContaining('growing SocietyBites'), findsOneWidget);
+    expect(find.textContaining('growing SocietyEats'), findsOneWidget);
     await tester.tap(find.text('Start Selling'));
     await tester.pump();
     expect(started, isTrue);

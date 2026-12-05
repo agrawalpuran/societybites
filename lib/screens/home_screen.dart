@@ -106,6 +106,11 @@ class HomeScreenState extends State<HomeScreen> {
   Timer? _homeSlowTimer;
   bool _feedRefreshing = false;
   String? _error;
+  /// The last load failed because there is no usable login (for example a
+  /// session lost after a reinstall). Retrying the same call cannot fix that.
+  bool _errorNeedsSignIn = false;
+  /// Consecutive failed first loads. Resets when the feed paints.
+  int _loadFailures = 0;
   String _searchQuery = '';
   String? _selectedCategory;
   String? _selectedFoodType;
@@ -387,6 +392,8 @@ class HomeScreenState extends State<HomeScreen> {
         _hasSuccessfullyLoaded = true;
         _homeSlow = false;
         _error = null;
+        _errorNeedsSignIn = false;
+        _loadFailures = 0;
       }
     });
     if (endInitialLoad) {
@@ -543,9 +550,12 @@ class HomeScreenState extends State<HomeScreen> {
       if (!mounted || generation != _listingsLoadGeneration) return;
       _stopHomeSlowTimer();
       if (!_hasSuccessfullyLoaded) {
+        final needsSignIn = _isSignInFailure(e);
         setState(() {
           _listings = [];
-          _error = _isSignInFailure(e)
+          _errorNeedsSignIn = needsSignIn;
+          _loadFailures++;
+          _error = needsSignIn
               ? 'Sign in again to load sellers.'
               : 'Unable to load sellers right now.';
           _isLoading = false;
@@ -636,6 +646,100 @@ class HomeScreenState extends State<HomeScreen> {
           ),
         ),
     ];
+  }
+
+  /// After this many failed first loads in a row, offer a clean sign-out.
+  static const _failuresBeforeStartFresh = 3;
+
+  Widget _buildLoadErrorCard() {
+    final needsSignIn = _errorNeedsSignIn;
+    final offerStartFresh =
+        !needsSignIn && _loadFailures >= _failuresBeforeStartFresh;
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF0F0),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE8B4B4)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              needsSignIn ? 'Please sign in again' : "Couldn't load kitchens",
+              style: const TextStyle(
+                color: Color(0xFFB42318),
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: const TextStyle(color: Color(0xFF7A271A), height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            if (needsSignIn)
+              FilledButton.icon(
+                key: const ValueKey('home-error-sign-in'),
+                onPressed: _signInAgain,
+                icon: const Icon(Icons.login_rounded),
+                label: const Text('Sign in again'),
+              )
+            else
+              TextButton.icon(
+                key: const ValueKey('home-error-retry'),
+                onPressed: _loadListings,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Retry'),
+              ),
+            if (offerStartFresh)
+              TextButton(
+                key: const ValueKey('home-error-start-fresh'),
+                onPressed: _confirmStartFresh,
+                child: const Text('Still not working? Sign out and start fresh'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Drops the local session and sends the user to the login screen.
+  /// Uses the same navigation as an expired session.
+  Future<void> _signInAgain() async {
+    await SessionService.clear();
+    if (!mounted) return;
+    ApiService.onSessionInvalidated?.call();
+  }
+
+  Future<void> _confirmStartFresh() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign out and start fresh?'),
+        content: const Text(
+          'You will be signed out on this phone. Your account, orders and '
+          'kitchen are safe on our servers. Sign in again with your phone '
+          'number to continue.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _signInAgain();
   }
 
   Future<void> _loadGuestMarketplace() async {
@@ -1225,47 +1329,7 @@ class HomeScreenState extends State<HomeScreen> {
                   SliverToBoxAdapter(child: _chefHuntCard()),
               ] else ...[
                 if (_error != null)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF0F0),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFE8B4B4)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Live data unavailable',
-                              style: TextStyle(
-                                color: Color(0xFFB42318),
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _error!,
-                              style: const TextStyle(
-                                color: Color(0xFF7A271A),
-                                height: 1.4,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextButton.icon(
-                              onPressed: _loadListings,
-                              icon: const Icon(Icons.refresh_rounded),
-                              label: const Text('Retry'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                  SliverToBoxAdapter(child: _buildLoadErrorCard()),
                 if (_festivalUsesHeroBackdrop())
                   SliverToBoxAdapter(child: _buildFestivalHeroBlock())
                 else ...[

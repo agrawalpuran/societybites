@@ -1,5 +1,39 @@
 # Latest handover
 
+## 5 December 2026 — preorder pickup order used cash on a UPI-only seller
+
+`preorder` created the seller-delivery UPI order, then failed `POST /orders` pickup with cash: `400 This seller accepts UPI only`. The seed seller on this UAT database is UPI-only. The pickup case is about `fulfilmentMethod: pickup` and `deliveryCharge === 0`, so it now pays with UPI. Did not change the seller’s live preference. Not committed.
+
+## 5 December 2026 — society-scoping no longer requires Brigade Gateway seed
+
+`society-scoping` failed because UAT has no society id `brigade-gateway`. The suite still needs the seed buyer (`+919845154070` with a society). It now creates a throwaway other society and seller for the run (and deletes them after). Listing detail 404 is checked as that other seller’s dish, because an owner can always `GET /listings/:id`. Did not run `prisma db seed` against UAT. Not committed.
+
+## 5 December 2026 — Account delete 500 (closed transaction)
+
+`account-deletion` failed on `DELETE /auth/me` at `tx.preOrderCampaign.updateMany`. Prisma reported a closed interactive transaction (`Transaction not found` / expired 5s default) after several sequential writes on remote UAT. `deleteAuthenticatedAccount` now uses a 15s timeout, same idea as campaign create. Writes stay in one transaction. Not committed.
+
+## 4 December 2026 — Pre-order campaign create 500 (P2028)
+
+`preorder-deep-link-auth` failed on `POST /preorder-campaigns` with a generic 500. The real Prisma error was `P2028`: the interactive transaction closed after the default 5s because create + listing inserts + nested `findUnique` (seller/society/flat/reviews) ran against a remote UAT database. Writes stay in the transaction; the nested read runs after commit. Timeout is 15s as a backstop. The test mini-app now logs `error.code` on 500s. Re-run `node tests/preorder-deep-link-auth.test.js` from `societybites-backend`. Not committed.
+
+## 4 December 2026 — Dead session, WhatsApp webhook, SocietyEats copy
+
+Uncommitted pass on `main`. Did not commit or push. Did not run `npm run test:regression`. Did not open `.env`.
+
+Startup: when SharedPreferences looks onboarded, `resolveAuthStartScreen` reuses `warmAuthCache`. If both JWT and refresh token are confirmed missing, the local session is cleared and Login opens (web still uses the marketplace). A secure-storage read error does not sign the user out. `ApiService._send` now invalidates once when an auth-required endpoint returns 401 with no `Authorization` header. Guest/public paths are unchanged. Home recovery keys `home-error-sign-in`, `home-error-retry`, and `home-error-start-fresh` are unchanged.
+
+WhatsApp: `GET/POST /webhooks/whatsapp` (Meta verify token and `X-Hub-Signature-256`). Handler returns 200 then logs statuses. No schema change. `whatsappCloud.js` retries `ECONNRESET` / `ETIMEDOUT` / `ENOTFOUND` once with the existing 600 ms backoff, does not retry Meta 4xx (`#132001`, `#132000`, `#131042`), and distinguishes `invalid_phone` from `no_phone`. Boot logs set/missing for template names, language, phone number id, and token presence, and warns if ready/completed templates are unset. Failures still cannot fail an order.
+
+User-visible "SocietyBites" copy on named screens, notifications, marketing/support pages, and `launchCity.js` is now SocietyEats. Technical identifiers were not renamed. Login footer Terms, Privacy, and Help now open the existing legal/help screens.
+
+## 3 December 2026 — WhatsApp failure logs say why
+
+Two local test orders reached no seller on WhatsApp. SE-092954 logged only `new_order: fetch failed`, and SE-467293 logged `(#132001) Template name does not exist in the translation`. The log did not say which template or language was sent, or why the network call failed. `lib/whatsappCloud.js` now adds a `data` object to the `whatsapp` error log and to the retry warning: `orderNumber`, `template`, `language`, `statusCode`, Meta `metaCode`, `metaSubcode`, `fbtraceId`, and for network failures `causeCode` and `causeMessage` (for example `ENOTFOUND`, `ETIMEDOUT`, or a certificate error from `err.cause`). It never logs the token or a phone number. The log message text is unchanged, retry rules are unchanged, and a failed send is still swallowed. Test added in `tests/whatsapp-cloud.test.js`; `node tests/whatsapp-cloud.test.js` passes. Separate finding, not a code change: the local `.env` repeated `WHATSAPP_TEMPLATE_NAME` three times, so the last value (the ready template) was used for the seller new-order message. The ready and completed templates belong in `WHATSAPP_TEMPLATE_READY` and `WHATSAPP_TEMPLATE_COMPLETED`. I did not edit `.env`, and I have not seen a live send succeed after that fix. Not committed.
+
+## 3 December 2026 — Stuck Home after an Android reinstall
+
+A buyer reinstalled from Play, signed in, and Home showed "Live data unavailable" with Retry that never worked. Logging out fixed it. Likely cause, from code and not reproduced on a device: Android Auto Backup restored SharedPreferences (`user_id`, `society_id`) but not the Keystore-held tokens. Startup trusts those ids and opens Home, `GET /listings` goes out with no `Authorization` header, and the 401 never triggers the refresh/log-out path, so Retry repeats the same call. Two changes: `android:allowBackup="false"` in `AndroidManifest.xml` so a reinstall starts clean (needs a new Play build), and the Home error card in `home_screen.dart` now splits by cause. A sign-in failure shows **Sign in again** (clears the session and uses `ApiService.onSessionInvalidated` to open Login) and no Retry. Any other failure keeps **Retry**, and after three failed loads in a row adds **Sign out and start fresh** with a confirm dialog. The card title is now "Couldn't load kitchens". Web Home (`WebMarketplaceHome`) is unchanged. Not done: a startup check that onboarded-but-no-token goes to signed-out, and a 401-with-no-token path in `ApiService._send`. Phones already in this state still need the card button until those ship. Tests added in `test/regression/dead_session_home_test.dart` and pass. `test/listing_availability_ux_test.dart` "Veg toggle…" fails on a missing `kitchen-photo-dry-fruit` key; this change does not touch it, and I did not check it against a clean tree. Not committed.
+
 ## 30 November 2026 — Kitchen cards on Home
 
 Phone and wide-browser Home group the dishes already loaded into one card per kitchen. The card swipes through that kitchen's photos, and advances every 4 seconds unless a finger is down or the device asks for less motion. Each dish has its own dot under the photo. A kitchen with one dish keeps that same dot space, so cards in a row are the same height. The photo fills a 4:3 frame without stretching. A dish with no photo still shows its placeholder. Top resident kitchens, Nearby kitchens, and Further out sit on one compact row. A right arrow shows when more kitchens sit off-screen, and a left arrow shows after the row has moved. Seller rows still use a three-dot window. The dish name on the photo opens that dish. The kitchen name opens the storefront. Pre-orders, cart, orders, and a kitchen's own public page stay dish cards with Add. All Items previews 5 kitchens. Nothing was committed.

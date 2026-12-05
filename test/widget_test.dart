@@ -5,10 +5,10 @@ void main() {
   testWidgets('Flutter test harness can render a widget', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(body: Text('SocietyBites')),
+        home: Scaffold(body: Text('SocietyEats')),
       ),
     );
 
-    expect(find.text('SocietyBites'), findsOneWidget);
+    expect(find.text('SocietyEats'), findsOneWidget);
   });
 }

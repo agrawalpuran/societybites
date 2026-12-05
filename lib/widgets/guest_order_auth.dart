@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../navigation/kitchen_site_navigation.dart';
+import '../widgets/app_header.dart' show kAppDisplayName;
 import '../screens/login_screen.dart';
 import '../screens/society_selection_screen.dart';
 import '../services/session_service.dart';
@@ -43,7 +44,7 @@ Future<void> showGuestOrderAuthDialog(
         message ??
             (onKitchenSite
                 ? 'Sign in or join your society to order from this kitchen.'
-                : 'Sign in or join SocietyBites to add items to your cart and place an order.'),
+                : 'Sign in or join $kAppDisplayName to add items to your cart and place an order.'),
       ),
       actions: [
         TextButton(

@@ -98,6 +98,12 @@ Widget signedOutStartScreen() {
   return const GuestLandingScreen();
 }
 
+/// Dead session with no stored tokens. Matches [ApiService.onSessionInvalidated].
+Widget signedOutLoginScreen() {
+  if (kIsWeb) return const MainShellScreen();
+  return const LoginScreen();
+}
+
 /// Normal auth/session routing. Throws are handled by [AuthGate].
 Future<Widget> resolveAuthStartScreen() async {
   final warmTokens = SessionService.warmAuthCache();
@@ -111,10 +117,13 @@ Future<Widget> resolveAuthStartScreen() async {
       return signedOutStartScreen();
     }
 
-    // Home paints from the on-device feed. Token rotation happens on the
-    // first 401, so iOS Keychain + /auth/refresh do not block the first screen.
+    // Reuse the in-flight token warm-up (local secure-storage read only).
     if (await SessionService.isOnboarded()) {
-      unawaited(warmTokens);
+      await warmTokens;
+      if (SessionService.confirmedAuthTokensMissing) {
+        await SessionService.clear();
+        return signedOutLoginScreen();
+      }
       return const MainShellScreen();
     }
 

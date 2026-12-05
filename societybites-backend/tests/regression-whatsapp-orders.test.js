@@ -57,6 +57,8 @@ async function main() {
   process.env[READY_TEMPLATE_ENV] = prevReadyTemplate || READY_TEMPLATE_NAME;
   process.env[COMPLETED_TEMPLATE_ENV] =
     prevCompletedTemplate || COMPLETED_TEMPLATE_NAME;
+  const readyTemplateName = process.env[READY_TEMPLATE_ENV];
+  const completedTemplateName = process.env[COMPLETED_TEMPLATE_ENV];
 
   const graph = installMockGraphFetch();
   const society = await prisma.society.create({
@@ -123,7 +125,8 @@ async function main() {
       assert(graph.calls.length === 0, "admin off must not call Graph");
     });
 
-    process.env.WHATSAPP_TEMPLATE_NAME = TEST_ORDER_TEMPLATE_NAME;
+    const orderTemplateName = prevTemplate || TEST_ORDER_TEMPLATE_NAME;
+    process.env.WHATSAPP_TEMPLATE_NAME = orderTemplateName;
     await withWhatsAppOrderNotifications(true, async () => {
       graph.calls.length = 0;
       const mapped = await jsonRequest(server, {
@@ -139,7 +142,7 @@ async function main() {
       orderIds.push(mapped.json.id);
       await waitForCalls(graph.calls, 1, "new_order_notification send");
       const body = graphBody(graph.calls[0]);
-      assert(body.template.name === TEST_ORDER_TEMPLATE_NAME, "order template name");
+      assert(body.template.name === orderTemplateName, "order template name");
       const texts = body.template.components[0].parameters.map((row) => row.text);
       assert(texts.length === 5, "five body parameters");
       assert(texts[0] === "Kavya", "seller name from order");
@@ -161,7 +164,7 @@ async function main() {
       await waitForCalls(graph.calls, 1, "ready template send");
       const readyBody = graphBody(graph.calls[0]);
       assert(
-        readyBody.template.name === READY_TEMPLATE_NAME,
+        readyBody.template.name === readyTemplateName,
         "ready template name"
       );
       assert(
@@ -190,7 +193,7 @@ async function main() {
       await waitForCalls(graph.calls, 1, "completed template send");
       const completedBody = graphBody(graph.calls[0]);
       assert(
-        completedBody.template.name === COMPLETED_TEMPLATE_NAME,
+        completedBody.template.name === completedTemplateName,
         "completed template name"
       );
       const buyerDigits = buyer.phone.replace(/\D/g, "").slice(-10);

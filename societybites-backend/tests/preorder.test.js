@@ -74,7 +74,15 @@ async function main() {
   app.use("/orders", orderRoutes);
   app.use((err, _req, res, _next) => {
     const statusCode = err.statusCode || 500;
-    res.status(statusCode).json({ error: statusCode === 500 ? "Internal server error" : err.message });
+    res.status(statusCode).json({
+      error: statusCode === 500 ? "Internal server error" : err.message,
+      ...(statusCode === 500
+        ? {
+            detail: String(err.message || "").slice(0, 500),
+            prismaCode: err.code || null,
+          }
+        : {}),
+    });
   });
 
   const server = await new Promise((resolve) => {
@@ -185,11 +193,14 @@ async function main() {
         type: "pre_order",
         campaignId: campaign.id,
         fulfilmentMethod: "pickup",
-        paymentMethod: "cash",
+        paymentMethod: "upi",
         items: [{ listingId: samosa.id, quantity: 1 }],
       },
     });
-    assert(pickupOrder.status === 201, "pickup order failed");
+    assert(
+      pickupOrder.status === 201,
+      `pickup order failed: ${pickupOrder.status} ${JSON.stringify(pickupOrder.json)}`
+    );
     created.orderIds.push(pickupOrder.json.id);
     assert(pickupOrder.json.deliveryCharge === 0, "pickup deliveryCharge must be 0");
 
@@ -204,7 +215,10 @@ async function main() {
         items: [{ listingId: dhokla.id, quantity: 2 }],
       },
     });
-    assert(limitedFirst.status === 201, "limited order failed");
+    assert(
+      limitedFirst.status === 201,
+      `limited order failed: ${limitedFirst.status} ${JSON.stringify(limitedFirst.json)}`
+    );
     created.orderIds.push(limitedFirst.json.id);
     const dhoklaAfter = await prisma.listing.findUnique({ where: { id: dhokla.id } });
     assert(dhoklaAfter.quantity === 0, "limited inventory must decrement atomically");

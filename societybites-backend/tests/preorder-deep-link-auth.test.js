@@ -5,6 +5,7 @@
 require("dotenv").config();
 const express = require("express");
 const prisma = require("../lib/prisma");
+const logger = require("../lib/logger");
 const {
   assert,
   jsonRequest,
@@ -31,12 +32,20 @@ function campaignApp() {
   app.use(express.json());
   app.use("/preorder-campaigns", campaignRoutes);
   app.use((error, _req, res, _next) => {
+    logger.error("test", error.message, {
+      code: error.code || null,
+      name: error.name || null,
+    });
     const statusCode = error.statusCode || 500;
-    res
-      .status(statusCode)
-      .json({
-        error: statusCode === 500 ? "Internal server error" : error.message,
-      });
+    res.status(statusCode).json({
+      error: statusCode === 500 ? "Internal server error" : error.message,
+      ...(statusCode === 500
+        ? {
+            detail: String(error.message || "").slice(0, 500),
+            prismaCode: error.code || null,
+          }
+        : {}),
+    });
   });
   return app;
 }

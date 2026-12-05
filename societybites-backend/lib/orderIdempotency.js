@@ -4,6 +4,19 @@ const MIN_KEY_LENGTH = 8;
 const MAX_KEY_LENGTH = 128;
 const WAIT_TIMEOUT_MS = 30_000;
 const POLL_INTERVAL_MS = 50;
+/** Prisma interactive-transaction default; override locally via ORDER_TX_TIMEOUT_MS. */
+const DEFAULT_TX_TIMEOUT_MS = 5000;
+
+function orderTransactionOptions() {
+  const raw = process.env.ORDER_TX_TIMEOUT_MS;
+  const parsed =
+    raw != null && String(raw).trim() !== "" ? Number(raw) : Number.NaN;
+  const timeout =
+    Number.isFinite(parsed) && parsed > 0
+      ? Math.floor(parsed)
+      : DEFAULT_TX_TIMEOUT_MS;
+  return { timeout };
+}
 
 class IdempotencyInProgressError extends Error {
   constructor() {
@@ -143,8 +156,13 @@ async function completeIdempotentOrderSlot(tx, buyerId, idempotencyKey, orderId)
 async function runWithOrderIdempotency(prisma, input) {
   const { buyerId, idempotencyKey, orderInclude, createOrderInTransaction } = input;
 
+  const txOptions = orderTransactionOptions();
+
   if (!idempotencyKey) {
-    const order = await prisma.$transaction(createOrderInTransaction);
+    const order = await prisma.$transaction(
+      createOrderInTransaction,
+      txOptions
+    );
     return { order, replay: false };
   }
 
@@ -166,7 +184,7 @@ async function runWithOrderIdempotency(prisma, input) {
         const order = await createOrderInTransaction(tx);
         await completeIdempotentOrderSlot(tx, buyerId, idempotencyKey, order.id);
         return { order, replay: false };
-      });
+      }, txOptions);
       return result;
     } catch (err) {
       if (

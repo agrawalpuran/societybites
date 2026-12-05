@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/data.dart';
+import 'app_header.dart' show kAppDisplayName;
 import '../services/api_service.dart';
 import 'status_banner.dart';
 
@@ -81,7 +82,7 @@ String cleanApiError(Object error) {
       lower.contains('connection') ||
       lower.contains('failed host lookup') ||
       lower.contains('xmlhttprequest')) {
-    return 'Could not reach SocietyBites. Check your connection and try again.';
+    return 'Could not reach $kAppDisplayName. Check your connection and try again.';
   }
   if (lower.contains('cutoff')) {
     return 'The order cutoff has passed. Refresh to see the latest campaign status.';
