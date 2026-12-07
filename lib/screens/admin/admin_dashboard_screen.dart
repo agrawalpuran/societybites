@@ -63,6 +63,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   bool _whatsappOrderNotifications = false;
   String _paymentProvider = 'direct_upi';
   String _deliveryProvider = 'seller';
+  List<Map<String, dynamic>> _deliveryCities = const [];
   List<String> _deliveryAllowlist = const [];
   int _minIosBuild = 0;
   int _minAndroidBuild = 0;
@@ -397,6 +398,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   void _applyDeliverySettings(Map<String, dynamic> settings) {
     _deliveryProvider =
         settings['deliveryProvider']?.toString() ?? 'seller';
+    final cities = settings['deliveryCities'];
+    if (cities is List) {
+      _deliveryCities = cities
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    }
     final raw = settings['deliveryAllowlist'];
     if (raw is List) {
       _deliveryAllowlist = raw
@@ -404,6 +412,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           .where((item) => item.isNotEmpty)
           .toList();
     }
+  }
+
+  String get _partnerDeliverySubtitle {
+    if (_deliveryCities.isEmpty) {
+      return _deliveryProvider == 'prorouting'
+          ? 'On for allowlisted phones'
+          : 'Off — seller delivery as today';
+    }
+    final onNames = _deliveryCities
+        .where(
+          (city) =>
+              (city['deliveryProvider']?.toString() ?? '') == 'prorouting',
+        )
+        .map((city) => city['displayName']?.toString() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
+    if (onNames.isEmpty) {
+      return 'Off — seller delivery as today';
+    }
+    if (onNames.length == _deliveryCities.length && _deliveryCities.length > 1) {
+      return 'On for all serving cities';
+    }
+    return 'On for ${onNames.join(', ')}';
   }
 
   Future<void> _togglePaymentProvider(bool cashfree) async {
@@ -432,32 +463,32 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     }
   }
 
-  Future<void> _toggleDeliveryProvider(bool prorouting) async {
-    final previous = _deliveryProvider;
-    final next = prorouting ? 'prorouting' : 'seller';
-    setState(() => _deliveryProvider = next);
-    try {
-      final saved = await ApiService.updateAdminDeliverySettings(
-        deliveryProvider: next,
-      );
+  Future<void> _editDeliveryCities() async {
+    if (_deliveryCities.isEmpty) {
       if (!mounted) return;
-      setState(() => _applyDeliverySettings(saved));
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _deliveryProvider == 'prorouting'
-                ? 'Partner delivery on for allowlisted phones'
-                : 'Partner delivery off — sellers deliver as today',
-          ),
+        const SnackBar(
+          content: Text('Turn on a serving city before partner delivery.'),
         ),
       );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _deliveryProvider = previous);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not update partner delivery: $e')),
-      );
+      return;
     }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => _DeliveryCitiesDialog(
+        cities: _deliveryCities,
+        onSaveCity: (cityKey, provider) async {
+          final saved = await ApiService.updateAdminDeliverySettings(
+            deliveryCityKey: cityKey,
+            deliveryProvider: provider,
+          );
+          if (mounted) {
+            setState(() => _applyDeliverySettings(saved));
+          }
+          return saved;
+        },
+      ),
+    );
   }
 
   Future<void> _editDeliveryAllowlist() async {
@@ -667,8 +698,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             if (adminCityKey != null) ...[
               const SizedBox(height: 6),
               Text(
-                'Payment and alerts below are app-wide. Platform fee follows the '
-                'selected city when you change it.',
+                'WhatsApp and payments are app-wide. Platform fee follows the '
+                'selected city. Partner delivery has its own per-city list.',
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.grey.shade600,
@@ -732,15 +763,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               left: _SettingCard(
                 icon: Icons.delivery_dining_outlined,
                 title: 'Partner delivery',
-                subtitle: _deliveryProvider == 'prorouting'
-                    ? 'Prorouting for allowlisted phones'
-                    : 'Off — seller delivery as today',
-                onTap: () =>
-                    _toggleDeliveryProvider(_deliveryProvider != 'prorouting'),
-                trailing: Switch.adaptive(
-                  value: _deliveryProvider == 'prorouting',
-                  onChanged: _toggleDeliveryProvider,
-                ),
+                subtitle: _partnerDeliverySubtitle,
+                onTap: _editDeliveryCities,
               ),
               right: _SettingCard(
                 icon: Icons.phone_android_outlined,
@@ -1182,6 +1206,127 @@ class _StatCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DeliveryCitiesDialog extends StatefulWidget {
+  const _DeliveryCitiesDialog({
+    required this.cities,
+    required this.onSaveCity,
+  });
+
+  final List<Map<String, dynamic>> cities;
+  final Future<Map<String, dynamic>> Function(String cityKey, String provider)
+      onSaveCity;
+
+  @override
+  State<_DeliveryCitiesDialog> createState() => _DeliveryCitiesDialogState();
+}
+
+class _DeliveryCitiesDialogState extends State<_DeliveryCitiesDialog> {
+  late List<Map<String, dynamic>> _rows;
+  String? _busyKey;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _rows = widget.cities
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
+  List<Map<String, dynamic>> _citiesFrom(Map<String, dynamic> saved) {
+    final raw = saved['deliveryCities'];
+    if (raw is! List) return _rows;
+    return raw
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
+  Future<void> _setCity(String cityKey, bool on) async {
+    setState(() {
+      _busyKey = cityKey;
+      _error = null;
+    });
+    try {
+      final saved = await widget.onSaveCity(
+        cityKey,
+        on ? 'prorouting' : 'seller',
+      );
+      if (!mounted) return;
+      setState(() {
+        _rows = _citiesFrom(saved);
+        _busyKey = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busyKey = null;
+        _error = ApiService.userFacingError(e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Partner delivery'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'On only in the cities you switch. Everyone else stays seller '
+              'delivery. The phone allowlist is still global.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            if (_error != null) ...[
+              Text(
+                _error!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 360),
+              child: ListView(
+                shrinkWrap: true,
+                children: _rows.map((city) {
+                  final key = city['cityKey']?.toString() ?? '';
+                  final name = city['displayName']?.toString() ?? key;
+                  final on =
+                      (city['deliveryProvider']?.toString() ?? '') ==
+                          'prorouting';
+                  final busy = _busyKey == key;
+                  return SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(name),
+                    value: on,
+                    onChanged: busy || key.isEmpty
+                        ? null
+                        : (next) => _setCity(key, next),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Done'),
+        ),
+      ],
     );
   }
 }

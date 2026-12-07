@@ -3,7 +3,7 @@ const prisma = require("../prisma");
 const logger = require("../logger");
 const {
   PROROUTING,
-  getDeliveryProvider,
+  getEffectiveDeliveryProvider,
   getDeliveryAllowlist,
   toProroutingPhone,
 } = require("./deliverySetting");
@@ -70,7 +70,7 @@ async function previewPartnerDeliveryForListing({
   env = process.env,
 } = {}) {
   try {
-    const [listing, buyer, provider, allowlist] = await Promise.all([
+    const [listing, buyer, allowlist] = await Promise.all([
       prisma.listing.findUnique({
         where: { id: String(listingId || "") },
         include: { seller: { include: { society: true } } },
@@ -79,7 +79,6 @@ async function previewPartnerDeliveryForListing({
         where: { id: String(buyerId || "") },
         include: { society: true },
       }),
-      getDeliveryProvider(),
       getDeliveryAllowlist(),
     ]);
     if (!listing || !listing.seller || !buyer) {
@@ -87,6 +86,7 @@ async function previewPartnerDeliveryForListing({
     }
     const pickup = listing.seller.society;
     const drop = buyer.society;
+    const provider = await getEffectiveDeliveryProvider(pickup, drop);
     const result = evaluatePartnerDelivery({
       provider,
       allowlist,
@@ -110,12 +110,14 @@ async function previewPartnerDeliveryForListing({
 }
 
 async function resolveEligibilityForOrder(order, env = process.env) {
-  const [provider, allowlist] = await Promise.all([
-    getDeliveryProvider(),
-    getDeliveryAllowlist(),
-  ]);
   const seller = sellerFromOrder(order);
   const buyer = order && order.buyer;
+  const pickup = pickupSocietyFromOrder(order);
+  const drop = dropSocietyFromOrder(order);
+  const [provider, allowlist] = await Promise.all([
+    getEffectiveDeliveryProvider(pickup, drop),
+    getDeliveryAllowlist(),
+  ]);
   return evaluatePartnerDelivery({
     provider,
     allowlist,
@@ -138,8 +140,8 @@ async function resolveEligibilityForOrder(order, env = process.env) {
       ),
     fulfilmentMethod: order && order.fulfilmentMethod,
     paymentMethod: order && order.paymentMethod,
-    pickupSociety: pickupSocietyFromOrder(order),
-    dropSociety: dropSocietyFromOrder(order),
+    pickupSociety: pickup,
+    dropSociety: drop,
     env,
   });
 }

@@ -782,34 +782,57 @@ class _FooterLinks extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: isIos ? 16 : 26),
       child: Column(
         children: [
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 16,
-            runSpacing: 6,
-            children: [
-              _FooterLinkText(
-                text: 'Terms of Service',
-                semanticLabel: 'Terms of Service',
-                widgetKey: const ValueKey('login-footer-terms'),
-                onTap: () => _openTerms(context),
-              ),
-              _FooterLinkText(
-                text: 'Privacy Policy',
-                semanticLabel: 'Privacy Policy',
-                widgetKey: const ValueKey('login-footer-privacy'),
-                onTap: () => _openPrivacy(context),
-              ),
-              _FooterLinkText(
-                text: 'Help Center',
-                semanticLabel: 'Help Center',
-                widgetKey: const ValueKey('login-footer-help'),
-                onTap: () => _openHelp(context),
-              ),
-            ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _FooterLinkText(
+                  text: 'Terms of Service',
+                  semanticLabel: 'Terms of Service',
+                  widgetKey: const ValueKey('login-footer-terms'),
+                  onTap: () => _openTerms(context),
+                ),
+                const _FooterLinkDot(),
+                _FooterLinkText(
+                  text: 'Privacy Policy',
+                  semanticLabel: 'Privacy Policy',
+                  widgetKey: const ValueKey('login-footer-privacy'),
+                  onTap: () => _openPrivacy(context),
+                ),
+                const _FooterLinkDot(),
+                _FooterLinkText(
+                  text: 'Help Center',
+                  semanticLabel: 'Help Center',
+                  widgetKey: const ValueKey('login-footer-help'),
+                  onTap: () => _openHelp(context),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           const WebFooterLegalNotice(),
         ],
+      ),
+    );
+  }
+}
+
+class _FooterLinkDot extends StatelessWidget {
+  const _FooterLinkDot();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 8),
+      child: Text(
+        '·',
+        style: TextStyle(
+          color: Color(0xFF5E6A67),
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -836,17 +859,16 @@ class _FooterLinkText extends StatelessWidget {
       child: InkWell(
         key: widgetKey,
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Align(
-            alignment: Alignment.center,
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: Color(0xFF5E6A67),
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+          child: Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            style: const TextStyle(
+              color: Color(0xFF5E6A67),
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),

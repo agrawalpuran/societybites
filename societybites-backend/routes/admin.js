@@ -64,6 +64,7 @@ const {
 const {
   getDeliveryAdminPayload,
   setDeliveryProvider,
+  setCityDeliveryProvider,
   setDeliveryAllowlist,
 } = require("../lib/delivery/deliverySetting");
 const { sellerShareAmount } = require("../lib/payments/sellerShare");
@@ -1308,6 +1309,7 @@ router.patch(
       whatsappOrderNotifications,
       paymentProvider,
       deliveryProvider,
+      deliveryCityKey,
       deliveryAllowlist,
       minIosBuild,
       minAndroidBuild,
@@ -1351,7 +1353,16 @@ router.patch(
     if (paymentProvider !== undefined) {
       updates.paymentProvider = await setPaymentProvider(paymentProvider);
     }
-    if (deliveryProvider !== undefined) {
+    if (deliveryCityKey !== undefined && deliveryCityKey !== null && deliveryCityKey !== "") {
+      if (deliveryProvider === undefined) {
+        return res.status(400).json({
+          error: "deliveryProvider is required when deliveryCityKey is set",
+        });
+      }
+      const cityRow = await setCityDeliveryProvider(deliveryCityKey, deliveryProvider);
+      updates.deliveryCityKey = cityRow.cityKey;
+      updates.deliveryCityProvider = cityRow.deliveryProvider;
+    } else if (deliveryProvider !== undefined) {
       updates.deliveryProvider = await setDeliveryProvider(deliveryProvider);
     }
     if (deliveryAllowlist !== undefined) {

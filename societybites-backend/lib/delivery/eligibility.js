@@ -5,6 +5,7 @@ const {
   allowlistAllows,
   isProroutingEnvConfigured,
 } = require("./deliverySetting");
+const { canonicalCityKey } = require("../launchCity");
 
 function societyReadyForPartner(society) {
   if (!society) return false;
@@ -33,6 +34,11 @@ function evaluatePartnerDelivery({
   const reasons = [];
   if (normalizeDeliveryProvider(provider) !== PROROUTING) {
     reasons.push("provider_off");
+  }
+  const pickupCity = canonicalCityKey(pickupSociety && pickupSociety.city);
+  const dropCity = canonicalCityKey(dropSociety && dropSociety.city);
+  if (!pickupCity || pickupCity !== dropCity) {
+    reasons.push(pickupCity && dropCity ? "city_mismatch" : "city_unknown");
   }
   if (!allowlistAllows(allowlist, buyerPhone, sellerPhone)) {
     reasons.push("allowlist");

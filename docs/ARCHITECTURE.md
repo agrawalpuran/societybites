@@ -263,7 +263,7 @@ The platform fee is `AppSetting` key `platform_fee`, cached for 60 seconds and s
 | Google Places | Required for live society discovery | Database society search still exists beside it |
 | WhatsApp Cloud API | Optional, default off | Skipped or logged. Order still succeeds |
 | Cashfree | Optional, default direct UPI | Used only when the setting and the order say so |
-| Prorouting | Optional, default off (`delivery_provider` missing or `seller`) | Eligibility and HTTP errors are swallowed. Empty allowlist books nobody |
+| Prorouting | Optional, default off (`delivery_provider` missing or `seller`). Per-city overrides in `delivery_provider_cities`; missing city inherits global | Eligibility and HTTP errors are swallowed. Empty allowlist books nobody. Mixed pickup/drop cities stay on seller delivery |
 
 ## Infrastructure and deployment
 

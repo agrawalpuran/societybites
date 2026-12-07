@@ -265,8 +265,8 @@ File: `routes/admin.js`. Prefix `/admin`. Portal user required. Non-GET requires
 | GET | `/admin/audit-log` | |
 | GET | `/admin/search` | |
 | GET | `/admin/payment-splits` | Cashfree split view |
-| GET | `/admin/settings` | Includes fee, WhatsApp, payment provider, FSSAI requirement, `deliveryProvider`, `deliveryAllowlist`. optional `?cityKey=` adds `platformFeeGlobal`, `platformFee` (effective), `cityPlatformFeeOverride`, `usesGlobalPlatformFee`, and `cityPlatformFeeOverrides` |
-| PATCH | `/admin/settings` | Super admin. Same settings plus `deliveryProvider` (`seller` \| `prorouting`) and `deliveryAllowlist` (phone array). `?cityKey=` plus `platformFee` writes `city_platform_fees` for that city. No `cityKey` still writes global `platform_fee`. Body `useGlobalPlatformFee: true` with `cityKey` deletes that city's override |
+| GET | `/admin/settings` | Includes fee, WhatsApp, payment provider, FSSAI requirement, `deliveryProvider` (global), `deliveryAllowlist`, and `deliveryCities` (serving cities with effective provider). optional `?cityKey=` adds `platformFeeGlobal`, `platformFee` (effective), `cityPlatformFeeOverride`, `usesGlobalPlatformFee`, and `cityPlatformFeeOverrides`. Query `cityKey` does not change delivery settings |
+| PATCH | `/admin/settings` | Super admin. `deliveryProvider` without `deliveryCityKey` still writes the global kill switch. `deliveryCityKey` plus `deliveryProvider` writes that city's override (`seller` matching global removes the override). `deliveryAllowlist` stays a global phone array. `?cityKey=` plus `platformFee` writes `city_platform_fees`. No `cityKey` still writes global `platform_fee`. Body `useGlobalPlatformFee: true` with `cityKey` deletes that city's fee override |
 | POST | `/webhooks/prorouting/:token` | Prorouting callbacks. Token must match `PROROUTING_WEBHOOK_TOKEN`. Always 200 after auth. `Order-delivered` completes the SocietyEats order (`completed`) when payment rules pass |
 | GET | `/admin/city-reach-configs` | |
 | PUT | `/admin/city-reach-configs/:cityKey` | |

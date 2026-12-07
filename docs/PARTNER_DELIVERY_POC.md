@@ -14,11 +14,11 @@ Food payment stays direct UPI to the seller. The platform pays Prorouting from a
 
 Partner booking runs only when **all** of the following are true. If any check fails, the request continues on the **current** seller-delivery code. Eligibility errors are swallowed: they must not 400/500 checkout or Ready.
 
-1. **`AppSetting.delivery_provider`** is exactly `prorouting`.  
-   Missing key, empty, `seller`, or any other value → **today**. Same idea as `payment_provider` defaulting to `direct_upi`.
+1. **Effective provider is `prorouting`.**  
+   Global `AppSetting.delivery_provider` is `prorouting` when missing a city override. `delivery_provider_cities` may set a serving city to `prorouting` or `seller`. A missing city inherits the global key (a live global POC stays on). Pickup and drop `Society.city` must canonicalize to the same city. Missing or mixed cities → **today**.
 2. **Allowlist is non-empty and matches both parties.**  
-   `AppSetting.delivery_prorouting_allowlist` is a JSON array of phone numbers.  
-   **Empty or missing list → nobody**, even if the provider is `prorouting`.  
+   `AppSetting.delivery_prorouting_allowlist` is a JSON array of phone numbers (still global).  
+   **Empty or missing list → nobody**, even if a city is on.  
    Buyer phone **and** seller phone must both appear on the list.
 3. Order is **regular** (not pre-order), **cross-society**, `fulfilmentMethod` is `seller_delivery`, **UPI** (not cash).
 4. Seller society and buyer society both have **latitude, longitude, and pincode** (Prorouting also needs city and state on the payload; fill from `Society` when present).

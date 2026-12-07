@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/serving_city.dart';
 import '../../services/api_service.dart';
 import '../../services/session_service.dart';
+import '../../web/web_page_frame.dart';
 import '../../widgets/admin_loading_panel.dart';
 
 class AdminServingCitiesScreen extends StatefulWidget {
@@ -94,7 +95,9 @@ class _AdminServingCitiesScreenState extends State<AdminServingCitiesScreen> {
                 ? '${activeNames[0]} and ${activeNames[1]}'
                 : '${activeNames.sublist(0, activeNames.length - 1).join(', ')}, and ${activeNames.last}';
 
-    return Scaffold(
+    return centerOnWeb(
+      context,
+      Scaffold(
       backgroundColor: const Color(0xFFF8FAF9),
       appBar: AppBar(
         backgroundColor: const Color(0xFF0E5A47),
@@ -205,6 +208,8 @@ class _AdminServingCitiesScreenState extends State<AdminServingCitiesScreen> {
                     ],
                   ),
                 ),
+      ),
+      maxWidth: 720,
     );
   }
 }

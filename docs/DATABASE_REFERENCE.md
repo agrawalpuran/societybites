@@ -54,6 +54,9 @@ These are rows in `AppSetting`, not columns.
 | `platform_fee` | Global fee stored on new orders as `communityFee` when no city override applies | `0` |
 | `city_platform_fees` | JSON object of lowercase city key to a fee rounded to two decimals. Missing key falls back to `platform_fee`. Negative values are dropped. Not a Prisma column | none |
 | `payment_provider` | `direct_upi` or `cashfree` | `direct_upi` |
+| `delivery_provider` | Global partner-delivery kill switch: `seller` or `prorouting` | `seller` |
+| `delivery_prorouting_allowlist` | JSON array of phones. Empty means no partner bookings | `[]` |
+| `delivery_provider_cities` | JSON object of city key to `seller` or `prorouting`. Missing city inherits `delivery_provider`. Not a Prisma column | none |
 | `whatsapp_order_notifications` | Admin toggle | off |
 | `serving_cities` | JSON list of active city keys | launch-city code default |
 | `fssai_selling_requirement` | `on` or `off` | off |

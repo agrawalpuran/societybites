@@ -126,9 +126,9 @@ Named in historical evaluation and in tests as values that must not be accepted 
 
 ### Prorouting partner delivery POC (toggle default off)
 
-- **Decision:** Optional hyperlocal riders go through Prorouting only. The kill switch is `AppSetting.delivery_provider` (`seller` when missing). An empty phone allowlist means no bookings even if the provider is `prorouting`. uEngage is not in this POC. Food stays direct UPI. The platform wallet pays Prorouting. No new `Order.status`. Until split payment exists, a successful estimate is shown as a separate line and **clubbed into the seller UPI total**.
-- **Reason:** Prove real booking and webhooks without changing today’s seller-delivery path for everyone, and without uEngage’s onboarding fee. Buyers should see delivery like Swiggy without a second UPI.
-- **Status:** In source (default off). Estimate-at-lock, clubbed seller UPI, and auto-complete on partner delivered are in source. Not committed.
+- **Decision:** Optional hyperlocal riders go through Prorouting only. The kill switch is `AppSetting.delivery_provider` (`seller` when missing). Cities may override that in `delivery_provider_cities`; a missing city inherits the global key so a live global POC does not turn off. Pickup and drop must be the same city. An empty phone allowlist stays global and means no bookings even if a city is on. WhatsApp and payments stay app-wide. Admin city chip does not change partner delivery. uEngage is not in this POC. Food stays direct UPI. The platform wallet pays Prorouting. No new `Order.status`. Until split payment exists, a successful estimate is shown as a separate line and **clubbed into the seller UPI total**.
+- **Reason:** Prove real booking and webhooks without changing today’s seller-delivery path for everyone, and without uEngage’s onboarding fee. Launch can start in Bengaluru while Pune stays seller delivery.
+- **Status:** In source (default off). City overrides and admin city list are in source. Estimate-at-lock, clubbed seller UPI, and auto-complete on partner delivered are in source. Not committed.
 - **Can it change:** Yes. Split payment should later send delivery to the platform instead of the seller.
 
 ### A standalone WhatsApp microservice

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../web/web_page_frame.dart';
 
 /// PAN plus one settlement account. Cashfree accepts a bank account or a UPI ID, not both.
 class SellerPayoutScreen extends StatefulWidget {
@@ -95,19 +96,21 @@ class _SellerPayoutScreenState extends State<SellerPayoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAF9),
-      appBar: AppBar(
+    return centerOnWeb(
+      context,
+      Scaffold(
         backgroundColor: const Color(0xFFF8FAF9),
-        elevation: 0,
-        foregroundColor: const Color(0xFF101617),
-        title: const Text('Payout account'),
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
+        appBar: AppBar(
+          backgroundColor: const Color(0xFFF8FAF9),
+          elevation: 0,
+          foregroundColor: const Color(0xFF101617),
+          title: const Text('Payout account'),
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
                 const Text(
                   'Cashfree pays this account after a buyer pays. Use either your UPI ID or a bank account.',
                   style: TextStyle(color: Color(0xFF6A7774), height: 1.4),
@@ -180,8 +183,10 @@ class _SellerPayoutScreenState extends State<SellerPayoutScreen> {
                   ),
                   child: Text(_saving ? 'Saving…' : 'Save'),
                 ),
-              ],
-            ),
+                ],
+              ),
+      ),
+      maxWidth: 720,
     );
   }
 }

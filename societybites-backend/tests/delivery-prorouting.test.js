@@ -3,6 +3,8 @@ const {
   PROROUTING,
   normalizeDeliveryProvider,
   parseAllowlist,
+  parseCityProviderMap,
+  resolveEffectiveDeliveryProvider,
   allowlistAllows,
   isProroutingEnvConfigured,
   toProroutingPhone,
@@ -148,6 +150,74 @@ async function main() {
 
   assert(baseEval().useProrouting === true, "eligible books");
   assert(baseEval({ provider: SELLER }).useProrouting === false, "toggle off");
+  const puneSociety = {
+    ...societyB,
+    city: "Pune",
+    latitude: 18.52,
+    longitude: 73.85,
+    pincode: "411001",
+  };
+  assert(
+    baseEval({ dropSociety: puneSociety }).useProrouting === false,
+    "cross-city skip"
+  );
+  assert(
+    baseEval({
+      pickupSociety: { ...societyA, city: null },
+      dropSociety: { ...societyB, city: null },
+    }).useProrouting === false,
+    "missing city skip"
+  );
+
+  const parsedCities = parseCityProviderMap(
+    JSON.stringify({ bengaluru: "prorouting", pune: "seller", nope: "prorouting" })
+  );
+  assert(
+    parsedCities.bengaluru === PROROUTING && parsedCities.pune === SELLER,
+    "city map keeps known cities"
+  );
+  assert(parsedCities.nope === undefined, "unknown city dropped");
+
+  const inheritOn = resolveEffectiveDeliveryProvider({
+    globalProvider: PROROUTING,
+    cityProviders: {},
+    pickupSociety: societyA,
+    dropSociety: societyB,
+  });
+  assert(inheritOn.provider === PROROUTING, "missing city override inherits global on");
+
+  const inheritOff = resolveEffectiveDeliveryProvider({
+    globalProvider: SELLER,
+    cityProviders: { bengaluru: PROROUTING },
+    pickupSociety: puneSociety,
+    dropSociety: { ...puneSociety },
+  });
+  assert(inheritOff.provider === SELLER, "pune inherits global off");
+
+  const blrOn = resolveEffectiveDeliveryProvider({
+    globalProvider: SELLER,
+    cityProviders: { bengaluru: PROROUTING },
+    pickupSociety: societyA,
+    dropSociety: societyB,
+  });
+  assert(blrOn.provider === PROROUTING, "bangalore override on");
+
+  const puneOff = resolveEffectiveDeliveryProvider({
+    globalProvider: PROROUTING,
+    cityProviders: { pune: SELLER },
+    pickupSociety: puneSociety,
+    dropSociety: { ...puneSociety },
+  });
+  assert(puneOff.provider === SELLER, "pune override off while global on");
+
+  const mixed = resolveEffectiveDeliveryProvider({
+    globalProvider: PROROUTING,
+    cityProviders: { bengaluru: PROROUTING, pune: PROROUTING },
+    pickupSociety: societyA,
+    dropSociety: puneSociety,
+  });
+  assert(mixed.provider === SELLER, "mixed cities fail closed");
+  assert(mixed.reason === "city_mismatch", "mixed cities reason");
   assert(
     baseEval({ allowlist: [] }).useProrouting === false,
     "empty allowlist even if on"

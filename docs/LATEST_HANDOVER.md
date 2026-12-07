@@ -1,5 +1,21 @@
 # Latest handover
 
+## 7 December 2026 — Serving cities not full-bleed on web
+
+Admin Serving cities uses the same `centerOnWeb` 720px column as Payout account. Phone layout is unchanged. Not committed.
+
+## 7 December 2026 — Payout account not full-bleed on web
+
+Seller Payout account uses the same `centerOnWeb` 720px column as seller settings, so PAN, UPI/Bank, and Save no longer stretch across a wide desktop. Phone layout is unchanged. Not committed.
+
+## 7 December 2026 — Login legal links on one row
+
+Login footer Terms of Service, Privacy Policy, and Help Center sit on one line (with dots). They were stacking because each `Align` filled the width. There is no seller subscription toggle in the product; monetization in admin is Platform fee. Not committed.
+
+## 7 December 2026 — Partner delivery per serving city
+
+Admin Partner delivery no longer uses one global switch or the top city chip. The card opens a list of serving cities; each has On/Off. WhatsApp and payments stay app-wide. The phone allowlist stays one global list (empty still books nobody). Backend: `AppSetting.delivery_provider_cities` JSON; a city with no row inherits `delivery_provider` so a live global POC does not turn off. Pickup and drop must be the same city. `PATCH /admin/settings` with `deliveryProvider` only still writes the global key. `deliveryCityKey` plus `deliveryProvider` writes a city override. No Prisma migration. In-flight `Order.deliveryProvider = prorouting` is unchanged. Not committed.
+
 ## 5 December 2026 — preorder pickup order used cash on a UPI-only seller
 
 `preorder` created the seller-delivery UPI order, then failed `POST /orders` pickup with cash: `400 This seller accepts UPI only`. The seed seller on this UAT database is UPI-only. The pickup case is about `fulfilmentMethod: pickup` and `deliveryCharge === 0`, so it now pays with UPI. Did not change the seller’s live preference. Not committed.

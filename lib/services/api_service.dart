@@ -2859,11 +2859,15 @@ class ApiService {
 
   static Future<Map<String, dynamic>> updateAdminDeliverySettings({
     String? deliveryProvider,
+    String? deliveryCityKey,
     List<String>? deliveryAllowlist,
   }) async {
     final body = <String, dynamic>{};
     if (deliveryProvider != null) {
       body['deliveryProvider'] = deliveryProvider;
+    }
+    if (deliveryCityKey != null && deliveryCityKey.isNotEmpty) {
+      body['deliveryCityKey'] = deliveryCityKey;
     }
     if (deliveryAllowlist != null) {
       body['deliveryAllowlist'] = deliveryAllowlist;
