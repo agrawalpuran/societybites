@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:societybites/config/store_links.dart';
 import 'package:societybites/web/download_app_band.dart';
 import 'package:societybites/web/web_footer.dart';
+import 'package:societybites/widgets/support_email_link.dart';
 
 void main() {
   test('one install link is the site, and each store has its own listing', () {
@@ -69,6 +70,21 @@ void main() {
 
     expect(find.byKey(const Key('download-app-band')), findsOneWidget);
     expect(find.text('Marketplace'), findsOneWidget);
+    expect(find.text(supportEmailAddress), findsOneWidget);
+  });
+
+  testWidgets('the support address opens mail', (tester) async {
+    final opened = <Uri>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SupportEmailLink(onOpen: (uri) async => opened.add(uri)),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('support-email-link')));
+    expect(opened, [supportEmailUri]);
   });
 }
 

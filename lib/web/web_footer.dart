@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/app_header.dart';
+import '../widgets/support_email_link.dart';
 import 'download_app_band.dart';
 import 'web_breakpoints.dart';
 
@@ -61,6 +62,10 @@ class WebFooter extends StatelessWidget {
                     _FooterLink('Privacy Policy', onPrivacy),
                     _FooterLink('Terms of Service', onTerms),
                   ],
+                  trailing: const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: SupportEmailLink(),
+                  ),
                 ),
               ];
               if (stacked) {
@@ -175,10 +180,11 @@ class _BrandColumn extends StatelessWidget {
 }
 
 class _LinkColumn extends StatelessWidget {
-  const _LinkColumn({required this.title, required this.links});
+  const _LinkColumn({required this.title, required this.links, this.trailing});
 
   final String title;
   final List<_FooterLink> links;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -210,6 +216,7 @@ class _LinkColumn extends StatelessWidget {
               ),
             ),
           ),
+        if (trailing != null) trailing!,
       ],
     );
   }

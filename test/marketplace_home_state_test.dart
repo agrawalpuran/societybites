@@ -10,6 +10,7 @@ import 'package:societybites/models/data.dart';
 import 'package:societybites/models/selling_reach.dart';
 import 'package:societybites/screens/home_screen.dart';
 import 'package:societybites/services/session_service.dart';
+import 'package:societybites/widgets/support_email_link.dart';
 
 MarketplaceMetrics _metrics(int sellers, int listings) {
   return MarketplaceMetrics(
@@ -656,6 +657,12 @@ void main() {
     expect(find.text('Download the app'), findsOneWidget);
     expect(find.byKey(const Key('download-google-play')), findsOneWidget);
     expect(find.byKey(const Key('download-app-qr')), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text(supportEmailAddress),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text(supportEmailAddress), findsOneWidget);
   });
 
   testWidgets('overflowing rows offer a chevron instead of a hard cut', (

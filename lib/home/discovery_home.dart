@@ -9,6 +9,7 @@ import '../screens/food_detail_screen.dart';
 import '../web/download_app_band.dart';
 import '../web/web_breakpoints.dart';
 import '../widgets/app_header.dart';
+import '../widgets/support_email_link.dart';
 import '../widgets/listing_buyer_price.dart';
 import '../widgets/listing_image.dart';
 
@@ -137,6 +138,10 @@ class DiscoveryHome extends StatelessWidget {
                         onInvite: onChefHuntInvite,
                       ),
                     if (showBadges) const _DiscoveryStoreBadges(),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+                      child: SupportEmailLink(),
+                    ),
                   ],
                 ),
               ),
@@ -156,10 +161,11 @@ class _DiscoveryStoreBadges extends StatelessWidget {
     return const Padding(
       padding: EdgeInsets.fromLTRB(20, 22, 20, 8),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Download the app',
-            textAlign: TextAlign.center,
+            textAlign: TextAlign.start,
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
@@ -167,7 +173,7 @@ class _DiscoveryStoreBadges extends StatelessWidget {
             ),
           ),
           SizedBox(height: 10),
-          StoreDownloadBadges(alignment: WrapAlignment.center),
+          StoreDownloadBadges(alignment: WrapAlignment.start),
         ],
       ),
     );

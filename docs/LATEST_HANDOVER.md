@@ -1,5 +1,9 @@
 # Latest handover
 
+## 11 December 2026 — Support email on the site
+
+`support.societyeats@gmail.com` is tappable in the website footer Support column and at the bottom of the empty-society phone page. Tapping it opens mail. `flutter test test/download_app_band_test.dart test/marketplace_home_state_test.dart --name "support|store badges|footer"` passed. Not committed.
+
 ## 11 December 2026 — Store badges on the phone website
 
 The empty-society page on the website ends with the App Store and Google Play badges, under "Download the app". There is no QR on that page. The installed iPhone and Android apps do not show the badges. The wide-site footer band is unchanged. `flutter test test/marketplace_home_state_test.dart --name "store badges"` passed. The live site still shows the old page until the next web deploy. Not committed.
