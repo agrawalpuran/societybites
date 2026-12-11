@@ -1,5 +1,9 @@
 # Latest handover
 
+## 11 December 2026 — Store badges on the phone website
+
+The empty-society page on the website ends with the App Store and Google Play badges, under "Download the app". There is no QR on that page. The installed iPhone and Android apps do not show the badges. The wide-site footer band is unchanged. `flutter test test/marketplace_home_state_test.dart --name "store badges"` passed. The live site still shows the old page until the next web deploy. Not committed.
+
 ## 11 December 2026 — WhatsApp notice on first setup
 
 New members see one small line at the bottom of the Order food / Sell food screen: continuing agrees to the Terms and Privacy Policy, and order updates may arrive by WhatsApp and app notification. Terms and Privacy in that line open the existing legal pages. Returning members do not see that screen. The Privacy Policy and Terms now name WhatsApp for the phone number on the account. Last updated is 11 December 2026. Seller Terms are unchanged. Not committed.

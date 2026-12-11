@@ -630,6 +630,32 @@ void main() {
     await tester.pump();
     expect(find.text('Breakfast & Brunch'), findsOneWidget);
     expect(find.byType(DiscoveryHome), findsOneWidget);
+    expect(find.byKey(const Key('download-app-store')), findsNothing);
+  });
+
+  testWidgets('the website discovery page offers both store badges', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: DiscoveryHome(nearbyListings: [], showStoreBadges: true),
+        ),
+      ),
+    );
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('download-app-store')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Download the app'), findsOneWidget);
+    expect(find.byKey(const Key('download-google-play')), findsOneWidget);
+    expect(find.byKey(const Key('download-app-qr')), findsNothing);
   });
 
   testWidgets('overflowing rows offer a chevron instead of a hard cut', (

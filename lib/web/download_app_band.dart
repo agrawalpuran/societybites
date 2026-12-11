@@ -49,7 +49,9 @@ class DownloadAppBand extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= _qrMinWidth;
-            final badges = _StoreBadges(onOpen: (uri) => _open(context, uri));
+            final badges = StoreDownloadBadges(
+              onOpen: (uri) => _open(context, uri),
+            );
             if (!wide) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,14 +111,36 @@ class _DownloadCopy extends StatelessWidget {
   }
 }
 
-class _StoreBadges extends StatelessWidget {
-  const _StoreBadges({required this.onOpen});
+/// App Store and Google Play badges. The website footer and the phone
+/// discovery page both use this.
+class StoreDownloadBadges extends StatelessWidget {
+  const StoreDownloadBadges({
+    super.key,
+    this.onOpen,
+    this.alignment = WrapAlignment.start,
+  });
 
-  final Future<void> Function(Uri uri) onOpen;
+  /// Test seam. Production opens the store in a new tab.
+  final Future<void> Function(Uri uri)? onOpen;
+  final WrapAlignment alignment;
+
+  Future<void> _open(BuildContext context, Uri uri) async {
+    if (onOpen != null) {
+      await onOpen!(uri);
+      return;
+    }
+    final opened = await launchUrl(uri, webOnlyWindowName: '_blank');
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the store')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Wrap(
+      alignment: alignment,
       spacing: 8,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -127,7 +151,7 @@ class _StoreBadges extends StatelessWidget {
           asset: 'assets/branding/app_store_badge.png',
           width: 144,
           height: 48,
-          onTap: () => onOpen(appStoreListingUri),
+          onTap: () => _open(context, appStoreListingUri),
         ),
         _BadgeButton(
           key: const Key('download-google-play'),
@@ -136,7 +160,7 @@ class _StoreBadges extends StatelessWidget {
           // The official Play image includes its own clear space.
           width: 186,
           height: 72,
-          onTap: () => onOpen(playStoreListingUri),
+          onTap: () => _open(context, playStoreListingUri),
         ),
       ],
     );

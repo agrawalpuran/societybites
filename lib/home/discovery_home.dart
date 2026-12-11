@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/data.dart';
@@ -5,6 +6,7 @@ import '../models/selling_reach.dart';
 import 'chef_hunt_card.dart';
 import '../screens/explore_nearby_screen.dart';
 import '../screens/food_detail_screen.dart';
+import '../web/download_app_band.dart';
 import '../web/web_breakpoints.dart';
 import '../widgets/app_header.dart';
 import '../widgets/listing_buyer_price.dart';
@@ -76,6 +78,7 @@ class DiscoveryHome extends StatelessWidget {
     this.chefWing = 'your wing',
     this.chefSocietyName,
     this.onChefHuntInvite,
+    this.showStoreBadges,
   });
 
   final List<FoodItem> nearbyListings;
@@ -96,9 +99,14 @@ class DiscoveryHome extends StatelessWidget {
   final String? chefSocietyName;
   final Future<void> Function(String message)? onChefHuntInvite;
 
+  /// Website visitors get store badges. Installed apps do not.
+  /// Tests pass true or false; production follows [kIsWeb].
+  final bool? showStoreBadges;
+
   @override
   Widget build(BuildContext context) {
     final nearby = nearbyListings.take(discoveryNearbyPreviewCount).toList();
+    final showBadges = showStoreBadges ?? kIsWeb;
     return ColoredBox(
       color: const Color(0xFFF8FAF9),
       child: RefreshIndicator(
@@ -128,12 +136,39 @@ class DiscoveryHome extends StatelessWidget {
                         societyName: chefSocietyName,
                         onInvite: onChefHuntInvite,
                       ),
+                    if (showBadges) const _DiscoveryStoreBadges(),
                   ],
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DiscoveryStoreBadges extends StatelessWidget {
+  const _DiscoveryStoreBadges();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(20, 22, 20, 8),
+      child: Column(
+        children: [
+          Text(
+            'Download the app',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: webInk,
+            ),
+          ),
+          SizedBox(height: 10),
+          StoreDownloadBadges(alignment: WrapAlignment.center),
+        ],
       ),
     );
   }
