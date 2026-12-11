@@ -34,6 +34,14 @@ async function requireUser(req, res, next) {
   next();
 }
 
+function optionalUser(req, res, next) {
+  const authHeader = req.header("Authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return next();
+  }
+  return requireUser(req, res, next);
+}
+
 function requireJoinedSociety(req, res) {
   if (!req.user || !req.user.societyId) {
     res.status(400).json({
@@ -45,4 +53,4 @@ function requireJoinedSociety(req, res) {
   return req.user.societyId;
 }
 
-module.exports = { requireUser, requireJoinedSociety };
+module.exports = { requireUser, optionalUser, requireJoinedSociety };

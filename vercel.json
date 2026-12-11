@@ -5,6 +5,18 @@
   "outputDirectory": "build/web",
   "redirects": [
     {
+      "source": "/get",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(iPhone|iPad|iPod).*" }],
+      "destination": "https://apps.apple.com/in/app/societybites/id6807229918",
+      "statusCode": 302
+    },
+    {
+      "source": "/get",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*Android.*" }],
+      "destination": "https://play.google.com/store/apps/details?id=com.puran.societybites",
+      "statusCode": 302
+    },
+    {
       "source": "/",
       "has": [{ "type": "host", "value": "puran.societyeats.com" }],
       "destination": "/kitchen/puran",

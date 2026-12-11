@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
 import '../services/session_service.dart';
 import '../web/web_breakpoints.dart';
 import '../web/web_page_frame.dart';
+import '../models/legal_documents.dart';
 import '../widgets/app_header.dart';
+import 'legal_screen.dart';
 import 'login_screen.dart';
 import 'society_selection_screen.dart';
 
@@ -146,6 +149,8 @@ class _OnboardingIntentScreenState extends State<OnboardingIntentScreen> {
                 fontWeight: FontWeight.w500,
               ),
             ),
+            const Spacer(),
+            const _OrderUpdateNotice(),
           ],
         ),
       ),
@@ -163,6 +168,89 @@ class _OnboardingIntentScreenState extends State<OnboardingIntentScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAF9),
       body: body,
+    );
+  }
+}
+
+class _OrderUpdateNotice extends StatefulWidget {
+  const _OrderUpdateNotice();
+
+  @override
+  State<_OrderUpdateNotice> createState() => _OrderUpdateNoticeState();
+}
+
+class _OrderUpdateNoticeState extends State<_OrderUpdateNotice> {
+  late final TapGestureRecognizer _terms;
+  late final TapGestureRecognizer _privacy;
+
+  @override
+  void initState() {
+    super.initState();
+    _terms = TapGestureRecognizer()..onTap = () => _openTerms();
+    _privacy = TapGestureRecognizer()..onTap = () => _openPrivacy();
+  }
+
+  @override
+  void dispose() {
+    _terms.dispose();
+    _privacy.dispose();
+    super.dispose();
+  }
+
+  void _openTerms() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const LegalScreen(
+          title: 'Terms of Service',
+          content: kTermsOfServiceBody,
+        ),
+      ),
+    );
+  }
+
+  void _openPrivacy() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const LegalScreen(
+          title: 'Privacy Policy',
+          content: kPrivacyPolicyBody,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(
+      fontSize: 11,
+      height: 1.4,
+      color: Color(0xFF8A9491),
+      fontWeight: FontWeight.w500,
+    );
+    const link = TextStyle(
+      fontSize: 11,
+      height: 1.4,
+      color: Color(0xFF0E5A47),
+      fontWeight: FontWeight.w700,
+    );
+    return Text.rich(
+      TextSpan(
+        style: style,
+        children: [
+          const TextSpan(text: 'By continuing you agree to our '),
+          TextSpan(text: 'Terms', recognizer: _terms, style: link),
+          const TextSpan(text: ' and '),
+          TextSpan(text: 'Privacy Policy', recognizer: _privacy, style: link),
+          const TextSpan(
+            text:
+                '. We\'ll send order updates by WhatsApp and app notifications.',
+          ),
+        ],
+      ),
+      key: const Key('onboarding-order-update-notice'),
+      textAlign: TextAlign.center,
     );
   }
 }

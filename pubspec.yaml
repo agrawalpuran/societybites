@@ -97,6 +97,8 @@ flutter:
   assets:
     - pics/logo.png
     - assets/branding/societybites_launcher_icon.png
+    - assets/branding/app_store_badge.png
+    - assets/branding/google_play_badge.png
     - assets/images/available_now.jpg
     - assets/images/made_to_order.jpg
     - assets/images/pre_order.jpg

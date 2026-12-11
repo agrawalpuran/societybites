@@ -36,6 +36,13 @@ Each entry says whether the decision is confirmed in code, only discussed, or su
 - **Status:** Confirmed by the Prisma enum.
 - **Can it change:** Only with a schema change and an owner decision. Seller-funded coupons are not implemented.
 
+### Home neighbor quotes reuse Review rows
+
+- **Decision:** Marketplace Home can show a “Neighbors said” strip from existing `Review` rows. No testimonial table. Cards are comment + first name + society. No dish, cook, From/To, or relative time. City comes from the signed-in society (JWT), not the client. The strip hides when the city has no eligible 4–5★ comment. A quote fetch failure does not fail Home.
+- **Reason:** Social proof without a second content pipeline or extra PII on Home.
+- **Status:** Confirmed in `lib/neighborQuotes.js` and `NeighborQuotesStrip`.
+- **Can it change:** Yes. Do not add Google reviews or a Leave-a-review CTA on Home without an owner decision.
+
 ### WhatsApp must not fail the order
 
 - **Decision:** WhatsApp Cloud API runs in-process, behind an admin toggle that defaults off, with an env kill switch `WHATSAPP_ENABLED=false`. Send errors are logged and swallowed. Idempotent order replay does not send a second message. FCM is a separate path.

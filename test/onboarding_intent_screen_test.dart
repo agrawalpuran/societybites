@@ -27,6 +27,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Use a different number'), findsOneWidget);
+    expect(find.byKey(const Key('onboarding-order-update-notice')), findsOneWidget);
+    expect(find.textContaining('WhatsApp'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -11,6 +11,7 @@ import '../models/listing_discount.dart';
 import '../models/issue_report.dart';
 import '../models/seller_order_history.dart';
 import '../models/seller_fssai.dart';
+import '../models/neighbor_quotes.dart';
 import '../models/selling_reach.dart';
 import '../models/serving_city.dart';
 import 'auth_config.dart';
@@ -393,6 +394,7 @@ class ApiService {
     if (path.contains('/auth/firebase-login')) return false;
     if (path.contains('/festival-banners')) return false;
     if (path.contains('/reviews/listing/')) return false;
+    if (path.contains('/reviews/neighbors')) return false;
     if (path.endsWith('/settings') || path.endsWith('/settings/')) return false;
     return true;
   }
@@ -2089,6 +2091,17 @@ class ApiService {
       return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
     }
     _throwFromResponse(response);
+  }
+
+  static Future<NeighborQuotes?> getNeighborQuotes() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/reviews/neighbors'),
+      headers: await _authHeaders(),
+    );
+    if (response.statusCode != 200) return null;
+    final data = _decodeResponse(response);
+    if (data is! Map) return null;
+    return NeighborQuotes.fromJson(Map<String, dynamic>.from(data));
   }
 
   static Future<List<Map<String, dynamic>>> getListingReviews(

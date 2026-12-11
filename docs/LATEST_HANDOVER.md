@@ -1,5 +1,21 @@
 # Latest handover
 
+## 11 December 2026 — WhatsApp notice on first setup
+
+New members see one small line at the bottom of the Order food / Sell food screen: continuing agrees to the Terms and Privacy Policy, and order updates may arrive by WhatsApp and app notification. Terms and Privacy in that line open the existing legal pages. Returning members do not see that screen. The Privacy Policy and Terms now name WhatsApp for the phone number on the account. Last updated is 11 December 2026. Seller Terms are unchanged. Not committed.
+
+## 11 December 2026 — About page
+
+Profile → About Us and the website footer Support link open the same page: homemade, hyperlocal, hygiene, trust, and what buyers and cooks get. The app version stays at the bottom of that page. Payment is not mentioned. `flutter test test/about_screen_test.dart` passed. The open Chrome session was not reloaded. Not committed.
+
+## 10 December 2026 — Download the app on the website
+
+The web marketplace footer leads with a Download the app card: App Store and Google Play badges, and on a wide screen one QR. The QR encodes `https://www.societyeats.com/get`. `vercel.json` sends an iPhone or iPad user agent to `https://apps.apple.com/in/app/societybites/id6807229918` and an Android user agent to the Play listing `com.puran.societybites`. Any other visit to `/get` stays on the site. The chef-hunt WhatsApp text now includes that same iPhone link. The redirect is not live until the next Vercel deploy. `flutter test test/download_app_band_test.dart` passed (4 tests). The open Chrome session was not reloaded. Not committed.
+
+## 10 December 2026 — Neighbors said on Home
+
+Home (phone and web) can show a “Neighbors said” strip from existing food reviews. `GET /reviews/neighbors` is public with optional JWT; a signed-in user’s society city wins over query params. Cards are 4–5★ comments with first name and society only (no dish, cook, time). The strip hides when there is no eligible comment. Web and phone use a slow horizontal quote marquee (pause on press/hover; off when the device asks for less motion). The city snapshot card is gone. Pause on press/hover; no motion when the device asks. A failed fetch does not fail Home. Kitchen sites do not show it. Home starts `GET /reviews/neighbors` with the listings load instead of after it. The quotes query filters reviewer society city in SQL and no longer loads every society. Local / non-production pads the strip with four sample comments (Ananya, Rahul, Meera, Kavya) so Home is not empty. Production (`NODE_ENV=production`) does not pad unless `DEMO_NEIGHBOR_QUOTES=true`. Set `DEMO_NEIGHBOR_QUOTES=false` to turn padding off locally. No Prisma change. Not committed.
+
 ## 7 December 2026 — Serving cities not full-bleed on web
 
 Admin Serving cities uses the same `centerOnWeb` 720px column as Payout account. Phone layout is unchanged. Not committed.

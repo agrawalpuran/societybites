@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/data.dart';
 import '../models/legal_documents.dart';
+import '../screens/about_screen.dart';
 import '../screens/help_center_screen.dart';
 import '../models/selling_reach.dart';
 import '../screens/home_listing_filter.dart';
@@ -18,6 +19,8 @@ import 'web_marketplace_states.dart';
 import 'web_seller_card.dart';
 import 'web_trust_band.dart';
 import '../widgets/feed_refresh_bar.dart';
+import '../models/neighbor_quotes.dart';
+import '../widgets/neighbor_quotes_strip.dart';
 
 class WebMarketplaceHome extends StatefulWidget {
   const WebMarketplaceHome({
@@ -79,6 +82,7 @@ class WebMarketplaceHome extends StatefulWidget {
     this.kitchenHeroSubtitle,
     this.kitchenBannerUrl,
     this.footer,
+    this.neighborQuotes,
   });
 
   final bool isInitialLoading;
@@ -140,6 +144,8 @@ class WebMarketplaceHome extends StatefulWidget {
 
   /// Logged-in nomination card under the marketplace sections.
   final Widget? footer;
+
+  final NeighborQuotes? neighborQuotes;
 
   @override
   State<WebMarketplaceHome> createState() => _WebMarketplaceHomeState();
@@ -216,6 +222,7 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
           _hero(width),
           const SizedBox(height: 22),
           _emptySociety(),
+          _neighborQuotes(),
           _huntFooter(),
           const SizedBox(height: 28),
           const WebTrustBand(),
@@ -289,8 +296,9 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
                   widget.onOpenSeller(sellerFromListing(food)),
             ),
         ],
-        _huntFooter(),
         const SizedBox(height: 36),
+        _neighborQuotes(),
+        _huntFooter(),
         const WebTrustBand(),
         _footer(),
       ],
@@ -814,6 +822,20 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
     return 'No listings yet. Be the first to add food from the seller dashboard.';
   }
 
+  Widget _neighborQuotes() {
+    final data = widget.neighborQuotes;
+    if (widget.kitchenSiteMode || data == null || !data.shouldShow) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 28),
+      child: NeighborQuotesStrip(
+        data: data,
+        layout: NeighborQuotesLayout.web,
+      ),
+    );
+  }
+
   Widget _huntFooter() {
     final footer = widget.footer;
     if (footer == null || widget.kitchenSiteMode) {
@@ -840,6 +862,12 @@ class _WebMarketplaceHomeState extends State<WebMarketplaceHome> {
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const HelpCenterScreen()),
+        );
+      },
+      onAbout: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AboutScreen()),
         );
       },
       onPrivacy: () => _openLegal('Privacy Policy', kPrivacyPolicyBody),

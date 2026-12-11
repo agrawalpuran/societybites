@@ -31,6 +31,7 @@ import '../widgets/status_banner.dart';
 import 'admin/admin_shell_screen.dart';
 import 'guest_landing_screen.dart';
 import 'main_shell_screen.dart';
+import 'about_screen.dart';
 import 'help_center_screen.dart';
 import 'report_issue_screen.dart';
 import 'legal_screen.dart';
@@ -2179,45 +2180,9 @@ class ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showAbout() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'SocietyEats',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF0E5A47),
-          ),
-        ),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Version 1.0.0',
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF3A4644),
-              ),
-            ),
-            SizedBox(height: 12),
-            Text(
-              'A hyperlocal food marketplace for gated communities.',
-              style: TextStyle(color: Color(0xFF6A7774), height: 1.4),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Close',
-              style: TextStyle(color: Color(0xFF0E5A47)),
-            ),
-          ),
-        ],
-      ),
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const AboutScreen()),
     );
   }
 
@@ -2324,7 +2289,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       ),
       ProfileMenuTile(
         icon: Icons.info_outline_rounded,
-        title: 'About',
+        title: 'About Us',
         subtitle: 'App version and info',
         onTap: _showAbout,
       ),
@@ -2649,7 +2614,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                           ),
                           ProfileMenuTile(
                             icon: Icons.info_outline_rounded,
-                            title: 'About',
+                            title: 'About Us',
                             subtitle: 'App version and info',
                             onTap: _showAbout,
                           ),

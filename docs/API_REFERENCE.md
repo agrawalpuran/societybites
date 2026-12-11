@@ -181,6 +181,7 @@ Webhook, file `routes/paymentWebhooks.js`:
 | Method | Path | Auth | File | Notes |
 |---|---|---|---|---|
 | GET | `/reviews/seller/me` | User | `reviews.js` | Optional `kitchenSellerId` for a view-only owner |
+| GET | `/reviews/neighbors` | Optional user | `reviews.js`, `lib/neighborQuotes.js` | Home quote strip. City from the JWT society when signed in, else `city` / `cityKey` or the launch city. 4–5★ comments, first name + society, no dish. Hidden when there is no eligible comment |
 | GET | `/reviews/listing/:listingId` | Public | `reviews.js` | Hidden reviews omitted |
 | POST | `/reviews` | User | `reviews.js` | `orderId`, `listingId`, and `rating` required |
 | POST | `/media/upload` | User | `media.js` | Image upload |

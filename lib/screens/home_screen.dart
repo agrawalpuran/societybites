@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../widgets/app_header.dart';
 import '../models/data.dart';
+import '../models/neighbor_quotes.dart';
 import '../models/kitchen_hours.dart';
 import '../models/guest_kitchen.dart';
 import '../models/food_type.dart';
@@ -46,6 +47,7 @@ import '../preview/festival_banner_preview.dart';
 import '../widgets/festival_announcement_banner.dart';
 import '../widgets/festival_banner_preview_controls.dart';
 import '../widgets/festival_home_hero_section.dart';
+import '../widgets/neighbor_quotes_strip.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -121,6 +123,7 @@ class HomeScreenState extends State<HomeScreen> {
   SellingReach _cityReach = const SellingReach();
   BuyerDistanceChoice? _distanceChoice;
   HomeListingType _listingType = HomeListingType.all;
+  NeighborQuotes? _neighborQuotes;
   bool _justAdded = false;
   int _listingsLoadGeneration = 0;
   Future<void>? _diskRestore;
@@ -435,6 +438,7 @@ class HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadListings() async {
     final generation = ++_listingsLoadGeneration;
+    unawaited(_loadNeighborQuotes(generation: generation));
     var showSpinner = !_hasSuccessfullyLoaded;
     var trackBackgroundRefresh = !showSpinner;
 
@@ -1270,6 +1274,7 @@ class HomeScreenState extends State<HomeScreen> {
       onExploreNearby: _openExploreNearby,
       onSelectTab: (index) => widget.onSelectTab?.call(index),
       footer: widget.showChefHunt ? _chefHuntCard() : null,
+      neighborQuotes: _neighborQuotes,
     );
   }
 
@@ -1325,6 +1330,13 @@ class HomeScreenState extends State<HomeScreen> {
                   ),
               ] else if (_showEmptySocietyState) ...[
                 SliverToBoxAdapter(child: _buildEmptySocietyState()),
+                if (_neighborQuotes != null)
+                  SliverToBoxAdapter(
+                    child: NeighborQuotesStrip(
+                      data: _neighborQuotes!,
+                      layout: NeighborQuotesLayout.phone,
+                    ),
+                  ),
                 if (widget.showChefHunt)
                   SliverToBoxAdapter(child: _chefHuntCard()),
               ] else ...[
@@ -1370,6 +1382,13 @@ class HomeScreenState extends State<HomeScreen> {
                   if (_shouldPreviewAllItems)
                     SliverToBoxAdapter(child: _buildSeeAllItemsButton()),
                 ],
+                if (_neighborQuotes != null)
+                  SliverToBoxAdapter(
+                    child: NeighborQuotesStrip(
+                      data: _neighborQuotes!,
+                      layout: NeighborQuotesLayout.phone,
+                    ),
+                  ),
                 if (widget.showChefHunt)
                   SliverToBoxAdapter(child: _chefHuntCard()),
                 SliverToBoxAdapter(
@@ -1664,6 +1683,18 @@ class HomeScreenState extends State<HomeScreen> {
     );
     if (placed == true) {
       _loadPreOrders();
+    }
+  }
+
+  Future<void> _loadNeighborQuotes({int? generation}) async {
+    if (widget.fetchListings != null) return;
+    try {
+      final quotes = await ApiService.getNeighborQuotes();
+      if (!mounted || quotes == null) return;
+      if (generation != null && generation != _listingsLoadGeneration) return;
+      setState(() => _neighborQuotes = quotes);
+    } catch (_) {
+      // Home still works if the quote strip cannot load.
     }
   }
 

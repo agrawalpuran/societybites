@@ -35,6 +35,7 @@ const UNIT = [
   "whatsapp-webhook",
   "upi-account-type",
   "delivery-prorouting",
+  "neighbor-quotes",
 ];
 
 /**

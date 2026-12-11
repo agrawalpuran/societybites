@@ -1,11 +1,26 @@
 const express = require("express");
 const prisma = require("../lib/prisma");
 const { asyncHandler } = require("../utils/asyncHandler");
-const { requireUser } = require("../middleware/requireUser");
+const { requireUser, optionalUser } = require("../middleware/requireUser");
 const { serializeReview } = require("../utils/listingSerializer");
 const { canViewKitchenAsOwner } = require("../lib/sellerStaff");
+const { loadNeighborQuotes } = require("../lib/neighborQuotes");
+const { getLaunchCityConfig } = require("../lib/launchCity");
 
 const router = express.Router();
+
+router.get(
+  "/neighbors",
+  optionalUser,
+  asyncHandler(async (req, res) => {
+    const launchCity = getLaunchCityConfig();
+    const payload = await loadNeighborQuotes(prisma, {
+      user: req.user,
+      cityKey: req.query.cityKey || req.query.city || launchCity.canonical,
+    });
+    res.json(payload);
+  })
+);
 
 async function resolveSellerIdForReviews(req, res) {
   const kitchenSellerId = String(req.query.kitchenSellerId || "").trim();

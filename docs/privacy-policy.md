@@ -1,6 +1,6 @@
 # Privacy Policy for SocietyEats
 
-**Last updated:** 28 September 2026
+**Last updated:** 11 December 2026
 
 SocietyEats ("we", "our") is a homemade-food marketplace for apartment communities. This policy explains what information we collect when you use the SocietyEats app, how we use it, and the choices available to you.
 
@@ -31,7 +31,7 @@ We use this information to:
 - Authenticate you and keep your account secure
 - Show kitchens, listings, and orders
 - Run cart, checkout, pickup, and seller-arranged delivery
-- Send order and message notifications
+- Send order and message notifications to the phone number on the account, by WhatsApp and by an app notification
 - Provide support and improve the app
 - Detect misuse, fraud, or safety concerns
 

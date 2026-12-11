@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/app_header.dart';
+import 'download_app_band.dart';
 import 'web_breakpoints.dart';
 
 class WebFooter extends StatelessWidget {
@@ -9,6 +10,7 @@ class WebFooter extends StatelessWidget {
     required this.onPrivacy,
     required this.onTerms,
     required this.onHelp,
+    required this.onAbout,
     required this.onExplore,
     required this.onOrders,
     required this.onKitchen,
@@ -18,6 +20,7 @@ class WebFooter extends StatelessWidget {
   final VoidCallback onPrivacy;
   final VoidCallback onTerms;
   final VoidCallback onHelp;
+  final VoidCallback onAbout;
   final VoidCallback onExplore;
   final VoidCallback onOrders;
   final VoidCallback onKitchen;
@@ -34,6 +37,8 @@ class WebFooter extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const DownloadAppBand(),
+          const SizedBox(height: 28),
           LayoutBuilder(
             builder: (context, constraints) {
               final stacked = constraints.maxWidth < 860;
@@ -52,6 +57,7 @@ class WebFooter extends StatelessWidget {
                   title: 'Support',
                   links: [
                     _FooterLink('Help Center', onHelp),
+                    _FooterLink('About Us', onAbout),
                     _FooterLink('Privacy Policy', onPrivacy),
                     _FooterLink('Terms of Service', onTerms),
                   ],

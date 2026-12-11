@@ -169,7 +169,7 @@ Routers are mounted in `index.js`:
 | `/orders` | `routes/orders.js` |
 | `/payments` | `routes/payments.js` |
 | `/webhooks` | `routes/paymentWebhooks.js` |
-| `/reviews` | `routes/reviews.js` |
+| `/reviews` | `routes/reviews.js` (`GET /reviews/neighbors` uses `lib/neighborQuotes.js`) |
 | `/media` | `routes/media.js` |
 | `/admin` | `routes/admin.js` |
 | `/settings` | `routes/settings.js` |
@@ -270,7 +270,7 @@ The platform fee is `AppSetting` key `platform_fee`, cached for 60 seconds and s
 | Piece | Evidence | Confidence |
 |---|---|---|
 | Git remote | `https://github.com/agrawalpuran/societybites.git`, branch `main` | Verified locally |
-| Flutter web | `vercel.json` builds `build/web` with `scripts/vercel_build.sh`. SPA rewrite to `index.html`. One host redirect for `puran.societyeats.com` to `/kitchen/puran` | Config verified. Live Vercel project was not opened |
+| Flutter web | `vercel.json` builds `build/web` with `scripts/vercel_build.sh`. SPA rewrite to `index.html`. One host redirect for `puran.societyeats.com` to `/kitchen/puran`. `/get` redirects an iPhone user agent to the India App Store listing and an Android user agent to Play; other clients fall through to the site | Config verified. Live Vercel project was not opened |
 | API default used by the app | DigitalOcean app URL in `ApiService.baseUrl` | The URL is in source. Uptime was not checked |
 | API env comments | `societybites-backend/.env.example` tells the operator to set the same variables on Render | Render is documented as an intended or previous host. No Render file is in the repo. Whether Render still serves traffic was not verified |
 | Database | Supabase Postgres, pooler plus direct URL | From `.env.example` and Prisma datasource. The live project ref was not copied here |

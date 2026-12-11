@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config/store_links.dart';
 import '../web/web_breakpoints.dart';
 
-const chefHuntSiteUrl = 'https://www.societyeats.com';
+const chefHuntSiteUrl = societyEatsSiteUrl;
+const chefHuntAndroidUrl = playStoreListingUrl;
 
 /// "Wing B" from a flat block. Empty blocks stay generic.
 String chefHuntWingLabel(String? block) {
@@ -20,9 +22,6 @@ String chefHuntWingLabel(String? block) {
 
 const chefHuntEyebrow = 'COMMUNITY CHEF HUNT';
 
-const chefHuntAndroidUrl =
-    'https://play.google.com/store/apps/details?id=com.puran.societybites';
-
 /// Text WhatsApp opens when the resident taps the hunt button.
 String chefHuntInviteMessage({
   String? wingLabel,
@@ -34,7 +33,7 @@ String chefHuntInviteMessage({
       'SocietyEats will help you get your first order and provide full assistance with setup.\n\n'
       'Website: $chefHuntSiteUrl\n'
       'Android app: $chefHuntAndroidUrl\n'
-      'iOS: Coming soon';
+      'iPhone app: $appStoreListingUrl';
 }
 
 /// Peach nomination card. Shown at the bottom of Discovery after login.

@@ -294,7 +294,7 @@ void main() {
       'SocietyEats will help you get your first order and provide full assistance with setup.\n\n'
       'Website: https://www.societyeats.com\n'
       'Android app: https://play.google.com/store/apps/details?id=com.puran.societybites\n'
-      'iOS: Coming soon',
+      'iPhone app: https://apps.apple.com/in/app/societybites/id6807229918',
     );
     expect(chefHuntWingLabel('B'), 'Wing B');
     expect(chefHuntEyebrow, 'COMMUNITY CHEF HUNT');

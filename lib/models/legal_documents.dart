@@ -1,6 +1,6 @@
 /// In-app Privacy Policy and Terms of Service.
 /// Product wording matched to how SocietyEats works today. Not counsel-approved.
-const kLegalLastUpdated = '28 September 2026';
+const kLegalLastUpdated = '11 December 2026';
 
 const kPrivacyPolicyBody = '''
 SocietyEats Privacy Policy
@@ -32,7 +32,7 @@ We use this information to:
 • Authenticate you and keep your account secure
 • Show kitchens, listings, and orders
 • Run cart, checkout, pickup, and seller-arranged delivery
-• Send order and message notifications
+• Send order and message notifications to the phone number on the account, by WhatsApp and by an app notification
 • Provide support and improve the app
 • Detect misuse, fraud, or safety concerns
 
@@ -95,6 +95,8 @@ Pickup, or any delivery a seller chooses to arrange, is between the buyer and th
 2. Your account
 
 Provide accurate residence and profile information. Do not share your account. You belong to one society on the app.
+
+Order updates may be sent to the phone number on your account by WhatsApp and by an app notification, as described in the Privacy Policy.
 
 Do not misuse the platform, including for harassment, fake listings, fraud, or activity we reasonably consider commercial resale abuse. We may suspend or restrict accounts that violate these terms or community guidelines.
 
